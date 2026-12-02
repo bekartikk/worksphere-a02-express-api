@@ -1,0 +1,7 @@
+
+> @worksphere/web@0.1.0 lint
+> eslint .
+
+
+Process exit code: 0
+Runtime: Node.js v20.18.0; npm 10.8.2

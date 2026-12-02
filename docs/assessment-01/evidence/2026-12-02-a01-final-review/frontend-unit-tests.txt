@@ -1,0 +1,117 @@
+
+> @worksphere/web@0.1.0 test
+> node --test test
+
+TAP version 13
+# Subtest: login validation rejects missing fields
+ok 1 - login validation rejects missing fields
+  ---
+  duration_ms: 1.2258
+  ...
+# Subtest: registration validation checks required fields and password byte limit
+ok 2 - registration validation checks required fields and password byte limit
+  ---
+  duration_ms: 0.3059
+  ...
+# Subtest: login sends credentials to the same-origin endpoint and returns the safe user
+ok 3 - login sends credentials to the same-origin endpoint and returns the safe user
+  ---
+  duration_ms: 12.2472
+  ...
+# Subtest: registration posts to the existing route and returns only the user projection
+ok 4 - registration posts to the existing route and returns only the user projection
+  ---
+  duration_ms: 0.4146
+  ...
+# Subtest: login failures use a safe generic message instead of backend details
+ok 5 - login failures use a safe generic message instead of backend details
+  ---
+  duration_ms: 0.5984
+  ...
+# Subtest: registration reports a safe error for a non-JSON backend response
+ok 6 - registration reports a safe error for a non-JSON backend response
+  ---
+  duration_ms: 0.2362
+  ...
+# Subtest: current-user lookup distinguishes an expired or absent session
+ok 7 - current-user lookup distinguishes an expired or absent session
+  ---
+  duration_ms: 0.3663
+  ...
+# Subtest: current-user lookup returns the safe user projection
+ok 8 - current-user lookup returns the safe user projection
+  ---
+  duration_ms: 0.3099
+  ...
+# Subtest: logout uses the cookie-backed same-origin endpoint
+ok 9 - logout uses the cookie-backed same-origin endpoint
+  ---
+  duration_ms: 0.221
+  ...
+# Subtest: organization discovery returns only the API projection and handles an empty list
+ok 10 - organization discovery returns only the API projection and handles an empty list
+  ---
+  duration_ms: 0.4126
+  ...
+# Subtest: organization discovery rejects roles outside the backend membership contract
+ok 11 - organization discovery rejects roles outside the backend membership contract
+  ---
+  duration_ms: 0.3934
+  ...
+# Subtest: manager keeps its stored value and displays as Project Manager
+ok 12 - manager keeps its stored value and displays as Project Manager
+  ---
+  duration_ms: 0.7227
+  ...
+# Subtest: each organization role receives its own presentation navigation
+ok 13 - each organization role receives its own presentation navigation
+  ---
+  duration_ms: 0.2234
+  ...
+# Subtest: unknown roles do not receive organization navigation
+ok 14 - unknown roles do not receive organization navigation
+  ---
+  duration_ms: 0.0785
+  ...
+# Subtest: safe server projections accept only known membership roles and omit extra fields
+ok 15 - safe server projections accept only known membership roles and omit extra fields
+  ---
+  duration_ms: 0.4588
+  ...
+# Subtest: return destinations remain same-origin local paths
+ok 16 - return destinations remain same-origin local paths
+  ---
+  duration_ms: 0.2198
+  ...
+# Subtest: server auth forwards only the validated session cookie and treats 401 as unauthenticated
+ok 17 - server auth forwards only the validated session cookie and treats 401 as unauthenticated
+  ---
+  duration_ms: 12.2389
+  ...
+# Subtest: server auth rejects insecure production API origins before fetching
+ok 18 - server auth rejects insecure production API origins before fetching
+  ---
+  duration_ms: 0.1569
+  ...
+# Subtest: server auth preserves forbidden platform status without treating it as authentication
+ok 19 - server auth preserves forbidden platform status without treating it as authentication
+  ---
+  duration_ms: 0.2041
+  ...
+# Subtest: server auth cookie name follows the backend local and secure environments
+ok 20 - server auth cookie name follows the backend local and secure environments
+  ---
+  duration_ms: 0.1136
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 96.1057
+
+Process exit code: 0
+Runtime: Node.js v20.18.0; npm 10.8.2

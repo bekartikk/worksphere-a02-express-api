@@ -1,0 +1,256 @@
+
+> @worksphere/web@0.1.0 test:e2e
+> node e2e/run-e2e.mjs
+
+   ▲ Next.js 15.5.29
+   - Local:        http://127.0.0.1:3111
+   - Network:      http://127.0.0.1:3111
+
+ ✓ Starting...
+ ✓ Ready in 1461ms
+ ○ Compiling / ...
+ ✓ Compiled / in 578ms (602 modules)
+ GET / 200 in 366ms
+ GET / 200 in 30ms
+ GET / 200 in 33ms
+
+Running 53 tests using 1 worker
+
+ ✓ Compiled /workspace in 490ms (648 modules)
+ GET /workspace 200 in 722ms
+ ✓ Compiled /login in 201ms (658 modules)
+ GET /login?returnTo=%2Fworkspace 200 in 354ms
+  ok  1 e2e\auth.spec.ts:53:1 › redirects an unauthenticated visitor away from the workspace (1.6s)
+ GET /login 200 in 62ms
+  ok  2 e2e\auth.spec.ts:59:1 › renders accessible login fields and validates required input (556ms)
+ GET /login 200 in 50ms
+  ok  3 e2e\auth.spec.ts:72:1 › login form landmarks and keyboard focus are accessible (516ms)
+ GET /login 200 in 62ms
+ GET /workspace 200 in 107ms
+ GET /workspace 200 in 64ms
+  ok  4 e2e\auth.spec.ts:87:1 › logs in through the mocked API and shows the returned session user (683ms)
+ GET /login 200 in 50ms
+  ok  5 e2e\auth.spec.ts:95:1 › shows a safe login error when the mocked API rejects credentials (548ms)
+ ✓ Compiled /register in 320ms (660 modules)
+ GET /register 200 in 478ms
+  ok  6 e2e\auth.spec.ts:105:1 › validates required registration fields (951ms)
+ GET /register 200 in 42ms
+ GET /workspace 200 in 54ms
+ GET /workspace 200 in 38ms
+ GET /workspace 200 in 71ms
+  ok  7 e2e\auth.spec.ts:118:1 › registers through the mocked API, exposes loading and error states, and restores the new session (1.4s)
+ GET /register 200 in 39ms
+  ok  8 e2e\auth.spec.ts:161:1 › announces a safe registration API error without leaving the registration page (495ms)
+ GET /login 200 in 71ms
+ GET /workspace 200 in 75ms
+ GET /workspace 200 in 44ms
+ GET /workspace 200 in 74ms
+  ok  9 e2e\auth.spec.ts:172:1 › restores the authenticated session after a page refresh (1.0s)
+ GET /login 200 in 50ms
+ GET /workspace 200 in 70ms
+ GET /workspace 200 in 39ms
+ GET /login 200 in 16ms
+ GET /workspace 200 in 45ms
+ GET /login?returnTo=%2Fworkspace 200 in 49ms
+  ok 10 e2e\auth.spec.ts:179:1 › logout clears the mock session and the protected workspace redirects afterward (1.0s)
+ GET /login 200 in 64ms
+ GET /workspace 200 in 71ms
+ GET /workspace 200 in 42ms
+ GET /login?logout=unconfirmed 200 in 21ms
+  ok 11 e2e\auth.spec.ts:190:1 › logout failure clears the authenticated UI and reports unconfirmed server revocation (731ms)
+ GET /login 200 in 41ms
+ GET /workspace 200 in 72ms
+ GET /workspace 200 in 42ms
+ GET /login?logout=unconfirmed 200 in 16ms
+ GET /login?logout=unconfirmed 200 in 38ms
+  ok 12 e2e\auth.spec.ts:202:1 › refresh after a failed logout stays on the login page with the safe status message (1.0s)
+ GET /login 200 in 38ms
+ GET /workspace 200 in 80ms
+ GET /workspace 200 in 48ms
+ GET /login?logout=unconfirmed 200 in 18ms
+ GET /login 200 in 58ms
+ GET /workspace 200 in 71ms
+ GET /workspace 200 in 37ms
+ GET /login 200 in 16ms
+  ok 13 e2e\auth.spec.ts:214:1 › a user can retry logout after an earlier failed attempt (1.3s)
+ GET /login 200 in 53ms
+ GET /workspace 200 in 71ms
+ GET /workspace 200 in 38ms
+ GET /login 200 in 17ms
+  ok 14 e2e\auth.spec.ts:229:1 › repeated clicks while logout is pending submit only one request (910ms)
+ GET /login 200 in 61ms
+ GET /workspace 200 in 74ms
+ GET /workspace 200 in 41ms
+  ok 15 e2e\auth.spec.ts:251:3 › presents the verified Owner organization role (663ms)
+ GET /login 200 in 43ms
+ GET /workspace 200 in 78ms
+ GET /workspace 200 in 44ms
+  ok 16 e2e\auth.spec.ts:251:3 › presents the verified Organization Admin organization role (673ms)
+ GET /login 200 in 61ms
+ GET /workspace 200 in 74ms
+ GET /workspace 200 in 44ms
+  ok 17 e2e\auth.spec.ts:251:3 › presents the verified Project Manager organization role (611ms)
+ GET /login 200 in 71ms
+ GET /workspace 200 in 71ms
+ GET /workspace 200 in 39ms
+  ok 18 e2e\auth.spec.ts:251:3 › presents the verified Member organization role (585ms)
+ GET /login 200 in 47ms
+ GET /workspace 200 in 151ms
+ GET /workspace 200 in 100ms
+ ✓ Compiled /platform in 287ms (673 modules)
+ GET /platform 200 in 454ms
+  ok 19 e2e\auth.spec.ts:258:1 › denies organization users access to the platform-admin route (1.4s)
+ GET /login 200 in 55ms
+ GET /workspace 200 in 127ms
+ GET /workspace 200 in 88ms
+  ok 20 e2e\auth.spec.ts:266:1 › keeps role navigation available at a mobile viewport (685ms)
+ GET /login 200 in 44ms
+ GET /workspace 200 in 77ms
+ GET /workspace 200 in 40ms
+  ok 21 e2e\auth.spec.ts:285:1 › shows restricted organization administration navigation to an organization admin (710ms)
+ GET /login 200 in 41ms
+ GET /workspace 200 in 81ms
+ GET /workspace 200 in 48ms
+  ok 22 e2e\auth.spec.ts:295:1 › opens the user disclosure by keyboard with an accessible name (743ms)
+ GET /login 200 in 66ms
+ GET /workspace 200 in 77ms
+ GET /workspace 200 in 43ms
+ GET /platform 200 in 33ms
+  ok 23 e2e\auth.spec.ts:317:1 › shows platform navigation only when the backend confirms a platform grant, including for an organization admin (1.1s)
+ GET /login 200 in 52ms
+ GET /workspace 200 in 76ms
+ GET /workspace 200 in 49ms
+ GET /login 200 in 44ms
+ GET /workspace 200 in 70ms
+ GET /workspace 200 in 41ms
+ GET /login 200 in 49ms
+ GET /workspace 200 in 93ms
+ GET /workspace 200 in 59ms
+ GET /login 200 in 61ms
+ GET /workspace 200 in 83ms
+ GET /workspace 200 in 50ms
+  ok 24 e2e\auth.spec.ts:325:1 › shows the correct navigation boundaries for every organization role (2.9s)
+ GET /login 200 in 49ms
+ GET /workspace 200 in 42ms
+ GET /workspace 200 in 35ms
+  ok 25 e2e\auth.spec.ts:348:1 › shows an explicit empty state when an authenticated user has no organization memberships (561ms)
+ GET /login 200 in 67ms
+ GET /workspace 200 in 75ms
+ GET /workspace 200 in 42ms
+ GET /login 200 in 65ms
+ GET /workspace 200 in 86ms
+ GET /workspace 200 in 48ms
+  ok 26 e2e\auth.spec.ts:355:1 › keeps project and assigned-task screens explicitly unavailable without fabricated data (1.3s)
+ GET /login 200 in 58ms
+ GET /workspace 200 in 76ms
+ GET /workspace 200 in 44ms
+ GET /workspace?organizationId=organization-second 200 in 78ms
+  ok 27 e2e\auth.spec.ts:373:1 › switches organizations through the accessible GET form (805ms)
+ GET /login 200 in 40ms
+ GET /workspace 200 in 40ms
+ GET /workspace 200 in 41ms
+ GET /platform 200 in 73ms
+  ok 28 e2e\auth.spec.ts:388:1 › platform admin view does not request or display private tenant data (951ms)
+ GET /login 200 in 59ms
+ GET /workspace 200 in 83ms
+ GET /workspace 200 in 44ms
+ GET /login?logout=unconfirmed 200 in 30ms
+ GET /workspace 200 in 145ms
+ GET /workspace 200 in 80ms
+  ok 29 e2e\auth.spec.ts:411:1 › logout with no HTTP response clears local state and a fresh server check decides the session (1.5s)
+ GET /login 200 in 42ms
+ GET /workspace 200 in 75ms
+ GET /workspace 200 in 41ms
+  ok 30 e2e\auth.spec.ts:444:5 › Owner workspace fits mobile viewport (642ms)
+ GET /login 200 in 60ms
+ GET /workspace 200 in 74ms
+ GET /workspace 200 in 41ms
+  ok 31 e2e\auth.spec.ts:444:5 › Organization Admin workspace fits mobile viewport (766ms)
+ GET /login 200 in 59ms
+ GET /workspace 200 in 89ms
+ GET /workspace 200 in 49ms
+  ok 32 e2e\auth.spec.ts:444:5 › Project Manager workspace fits mobile viewport (792ms)
+ GET /login 200 in 63ms
+ GET /workspace 200 in 108ms
+ GET /workspace 200 in 69ms
+  ok 33 e2e\auth.spec.ts:444:5 › Member workspace fits mobile viewport (827ms)
+ GET /login 200 in 62ms
+ GET /workspace 200 in 42ms
+ GET /workspace 200 in 42ms
+ GET /platform 200 in 70ms
+  ok 34 e2e\auth.spec.ts:444:5 › Platform Administrator workspace fits mobile viewport (1.1s)
+ GET /login 200 in 65ms
+ GET /workspace 200 in 76ms
+ GET /workspace 200 in 42ms
+  ok 35 e2e\auth.spec.ts:444:5 › Owner workspace fits tablet viewport (769ms)
+ GET /login 200 in 54ms
+ GET /workspace 200 in 77ms
+ GET /workspace 200 in 43ms
+  ok 36 e2e\auth.spec.ts:444:5 › Organization Admin workspace fits tablet viewport (752ms)
+ GET /login 200 in 69ms
+ GET /workspace 200 in 81ms
+ GET /workspace 200 in 44ms
+  ok 37 e2e\auth.spec.ts:444:5 › Project Manager workspace fits tablet viewport (895ms)
+ GET /login 200 in 51ms
+ GET /workspace 200 in 93ms
+ GET /workspace 200 in 51ms
+  ok 38 e2e\auth.spec.ts:444:5 › Member workspace fits tablet viewport (797ms)
+ GET /login 200 in 60ms
+ GET /workspace 200 in 45ms
+ GET /workspace 200 in 44ms
+ GET /platform 200 in 70ms
+  ok 39 e2e\auth.spec.ts:444:5 › Platform Administrator workspace fits tablet viewport (1.1s)
+ GET /login 200 in 58ms
+ GET /workspace 200 in 150ms
+ GET /workspace 200 in 82ms
+  ok 40 e2e\auth.spec.ts:444:5 › Owner workspace fits desktop viewport (856ms)
+ GET /login 200 in 57ms
+ GET /workspace 200 in 112ms
+ GET /workspace 200 in 72ms
+  ok 41 e2e\auth.spec.ts:444:5 › Organization Admin workspace fits desktop viewport (779ms)
+ GET /login 200 in 73ms
+ GET /workspace 200 in 83ms
+ GET /workspace 200 in 46ms
+  ok 42 e2e\auth.spec.ts:444:5 › Project Manager workspace fits desktop viewport (813ms)
+ GET /login 200 in 63ms
+ GET /workspace 200 in 76ms
+ GET /workspace 200 in 39ms
+  ok 43 e2e\auth.spec.ts:444:5 › Member workspace fits desktop viewport (699ms)
+ GET /login 200 in 55ms
+ GET /workspace 200 in 49ms
+ GET /workspace 200 in 46ms
+ GET /platform 200 in 84ms
+  ok 44 e2e\auth.spec.ts:444:5 › Platform Administrator workspace fits desktop viewport (1.3s)
+ GET /login 200 in 65ms
+  ok 45 e2e\auth.spec.ts:511:5 › login form is accessible and usable at mobile width (561ms)
+ GET /register 200 in 74ms
+  ok 46 e2e\auth.spec.ts:511:5 › register form is accessible and usable at mobile width (516ms)
+ GET /login 200 in 52ms
+  ok 47 e2e\auth.spec.ts:511:5 › login form is accessible and usable at tablet width (515ms)
+ GET /register 200 in 65ms
+  ok 48 e2e\auth.spec.ts:511:5 › register form is accessible and usable at tablet width (592ms)
+ GET /login 200 in 51ms
+  ok 49 e2e\auth.spec.ts:511:5 › login form is accessible and usable at desktop width (580ms)
+ GET /register 200 in 53ms
+  ok 50 e2e\auth.spec.ts:511:5 › register form is accessible and usable at desktop width (604ms)
+ GET /login 200 in 66ms
+ GET /workspace 200 in 89ms
+ GET /workspace 200 in 66ms
+ GET /workspace?organizationId=organization-second 200 in 122ms
+  ok 51 e2e\auth.spec.ts:544:3 › organization selection remains usable at mobile width (1.3s)
+ GET /login 200 in 61ms
+ GET /workspace 200 in 93ms
+ GET /workspace 200 in 53ms
+ GET /workspace?organizationId=organization-second 200 in 78ms
+  ok 52 e2e\auth.spec.ts:544:3 › organization selection remains usable at tablet width (1.4s)
+ GET /login 200 in 125ms
+ GET /workspace 200 in 88ms
+ GET /workspace 200 in 50ms
+ GET /workspace?organizationId=organization-second 200 in 86ms
+  ok 53 e2e\auth.spec.ts:544:3 › organization selection remains usable at desktop width (1.5s)
+
+  53 passed (50.3s)
+E2E servers stopped; their configured ports are closed.
+
+Process exit code: 0
+Runtime: Node.js v20.18.0; npm 10.8.2

@@ -1,0 +1,4 @@
+Command: node_modules/typescript/bin/tsc --noEmit --incremental false
+Result: passed (no output)
+Process exit code: 0
+Runtime: Node.js v20.18.0; npm 10.8.2
