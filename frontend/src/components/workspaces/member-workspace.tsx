@@ -1,6 +1,7 @@
+import Link from "next/link";
 import type { OrganizationSummary, SafeUser } from "@/lib/api.mjs";
 import { getRoleLabel } from "@/lib/workspace.mjs";
-import { WorkspaceSummaryCards, WorkspaceUnavailableNotice } from "./workspace-shell";
+import { WorkspaceSummaryCards } from "./workspace-shell";
 import { MemberWorkspaceLayout } from "./workspace-layouts";
 
 export function MemberWorkspace({ user, organizations, organization, isPlatformAdmin }: Readonly<{
@@ -10,6 +11,7 @@ export function MemberWorkspace({ user, organizations, organization, isPlatformA
   isPlatformAdmin: boolean;
 }>) {
   const roleLabel = getRoleLabel(organization.role) ?? "Member";
+  const orgQuery = `?organizationId=${encodeURIComponent(organization.id)}`;
   return (
     <MemberWorkspaceLayout user={user} organizations={organizations} organization={organization} isPlatformAdmin={isPlatformAdmin}>
       <p className="eyebrow">ORGANIZATION MEMBER</p>
@@ -21,9 +23,12 @@ export function MemberWorkspace({ user, organizations, organization, isPlatformA
 
       <section className="workspace-section" aria-labelledby="member-work-title">
         <h3 id="member-work-title">Your assigned work</h3>
-        <WorkspaceUnavailableNotice>
-          Your assigned tasks and progress are not available yet. Task records and progress metrics are not shown here.
-        </WorkspaceUnavailableNotice>
+        <p>View projects, update the status of tasks assigned to you, and collaborate via task comments.</p>
+        <div className="workspace-quick-links">
+          <Link className="secondary-button" href={`/workspace/tasks${orgQuery}`}>Open my tasks</Link>
+          <Link className="secondary-button" href={`/workspace/projects${orgQuery}`}>Browse projects</Link>
+          <Link className="secondary-button" href={`/workspace/teams${orgQuery}`}>View teams</Link>
+        </div>
       </section>
     </MemberWorkspaceLayout>
   );

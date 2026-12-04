@@ -11,12 +11,21 @@ test("each organization role receives its own presentation navigation", () => {
   const roles = ["owner", "admin", "manager", "member"];
   const menus = roles.map((role) => getRoleNavigation(role).map((item) => item.label));
   assert.equal(new Set(menus.map((items) => items.join("|"))).size, 4);
-  assert.ok(getRoleNavigation("owner").some((item) => item.label === "Members"));
-  assert.ok(getRoleNavigation("admin").some((item) => item.label === "Invitations"));
-  assert.ok(getRoleNavigation("manager").some((item) => item.label === "Projects"));
-  assert.ok(getRoleNavigation("member").some((item) => item.label === "My tasks"));
+  assert.ok(getRoleNavigation("owner").some((item) => item.label === "Members" && item.available && item.href === "/workspace/members"));
+  assert.ok(getRoleNavigation("admin").some((item) => item.label === "Invitations" && item.available && item.href === "/workspace/invitations"));
+  assert.ok(getRoleNavigation("manager").some((item) => item.label === "Projects" && item.available && item.href === "/workspace/projects"));
+  assert.ok(getRoleNavigation("member").some((item) => item.label === "My tasks" && item.available && item.href === "/workspace/tasks"));
+  const unavailableLabels = new Set(["Organization settings", "Ownership"]);
   for (const role of roles) {
-    for (const item of getRoleNavigation(role)) assert.equal(item.available, item.href === "/workspace");
+    for (const item of getRoleNavigation(role)) {
+      if (unavailableLabels.has(item.label)) {
+        assert.equal(item.available, false);
+        assert.equal(item.href, null);
+      } else {
+        assert.equal(item.available, true);
+        assert.ok(typeof item.href === "string" && item.href.startsWith("/workspace"));
+      }
+    }
   }
 });
 

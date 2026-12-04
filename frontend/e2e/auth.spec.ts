@@ -352,21 +352,68 @@ test("shows an explicit empty state when an authenticated user has no organizati
   await expect(page.getByRole("navigation", { name: "Organization workspace" })).toHaveCount(0);
 });
 
-test("keeps project and assigned-task screens explicitly unavailable without fabricated data", async ({ browser }) => {
-  const cases = [
-    { email: "manager@example.test", message: "Project and task screens are not available in this frontend yet. No project or task data is displayed." },
-    { email: "member@example.test", message: "Your assigned tasks and progress are not available yet. Task records and progress metrics are not shown here." }
-  ];
+test("navigates to real workspace modules for projects, tasks, members, invitations, and honest unavailable reports", async ({ page }) => {
+  await signIn(page, "manager@example.test");
+  const nav = page.getByRole("navigation", { name: "Organization workspace" });
+  await nav.getByRole("link", { name: "Projects", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\/projects/);
+  await expect(page.getByRole("heading", { name: "Orion Demo Organization projects" })).toBeVisible();
+  await expect(page.getByText("Seeded Roadmap")).toBeVisible();
 
-  for (const item of cases) {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    try {
-      await signIn(page, item.email);
-      await expect(page.getByRole("status").filter({ hasText: item.message })).toHaveText(item.message);
-    } finally {
-      await context.close();
-    }
+  await page.getByLabel("Project name").first().fill("Q2 Security Launch");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("button", { name: /Q2 Security Launch/ })).toBeVisible();
+
+  await nav.getByRole("link", { name: "Tasks", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\/tasks/);
+  await page.getByLabel("Title").fill("Verify E2E tasks");
+  await page.getByRole("button", { name: "Create task" }).click();
+  await expect(page.getByRole("button", { name: /Verify E2E tasks/ })).toBeVisible();
+
+  await nav.getByRole("link", { name: "Teams", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\/teams/);
+  await expect(page.getByRole("heading", { name: "Orion Demo Organization directory" })).toBeVisible();
+
+  await nav.getByRole("link", { name: "Reports", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\/reports/);
+  await expect(page.getByRole("status")).toContainText("Analytics reporting is temporarily unavailable.");
+});
+
+test("enforces role capabilities and zero overflow on projects, tasks, members, and invitations", async ({ browser }) => {
+  const ownerCtx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const ownerPage = await ownerCtx.newPage();
+  try {
+    await signIn(ownerPage, "owner@example.test");
+    await ownerPage.getByRole("button", { name: "Open organization workspace navigation" }).click();
+    await ownerPage.getByRole("navigation", { name: "Organization workspace" }).getByRole("link", { name: "Invitations", exact: true }).click();
+    await expect(ownerPage).toHaveURL(/\/workspace\/invitations/);
+    await expectNoHorizontalOverflow(ownerPage);
+
+    await ownerPage.getByLabel("Invitee email").fill("solo@example.test");
+    await ownerPage.getByRole("button", { name: "Create invitation" }).click();
+    await expect(ownerPage.getByText("One-time acceptance token:")).toBeVisible();
+
+    await ownerPage.getByRole("button", { name: "Open organization workspace navigation" }).click();
+    await ownerPage.getByRole("navigation", { name: "Organization workspace" }).getByRole("link", { name: "Members", exact: true }).click();
+    await expect(ownerPage).toHaveURL(/\/workspace\/members/);
+    await expect(ownerPage.getByRole("region", { name: "Organization members" }).getByText("Morgan Manager")).toBeVisible();
+    await expectNoHorizontalOverflow(ownerPage);
+  } finally {
+    await ownerCtx.close();
+  }
+
+  const memberCtx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const memberPage = await memberCtx.newPage();
+  try {
+    await signIn(memberPage, "member@example.test");
+    await memberPage.getByRole("button", { name: "Open organization workspace navigation" }).click();
+    await memberPage.getByRole("navigation", { name: "Organization workspace" }).getByRole("link", { name: "My tasks", exact: true }).click();
+    await expect(memberPage).toHaveURL(/\/workspace\/tasks/);
+    await expect(memberPage.getByRole("button", { name: "Create task" })).toHaveCount(0);
+    await expect(memberPage.getByRole("button", { name: /Assigned Member Task/ })).toBeVisible();
+    await expectNoHorizontalOverflow(memberPage);
+  } finally {
+    await memberCtx.close();
   }
 });
 

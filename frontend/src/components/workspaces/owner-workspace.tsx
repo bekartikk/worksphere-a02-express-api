@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { OrganizationSummary, SafeUser } from "@/lib/api.mjs";
 import { getRoleLabel } from "@/lib/workspace.mjs";
 import { WorkspaceSummaryCards, WorkspaceUnavailableNotice } from "./workspace-shell";
@@ -10,6 +11,7 @@ export function OwnerWorkspace({ user, organizations, organization, isPlatformAd
   isPlatformAdmin: boolean;
 }>) {
   const roleLabel = getRoleLabel(organization.role) ?? "Owner";
+  const orgQuery = `?organizationId=${encodeURIComponent(organization.id)}`;
   return (
     <OwnerWorkspaceLayout user={user} organizations={organizations} organization={organization} isPlatformAdmin={isPlatformAdmin}>
       <p className="eyebrow">ORGANIZATION OWNER</p>
@@ -20,16 +22,20 @@ export function OwnerWorkspace({ user, organizations, organization, isPlatformAd
       <WorkspaceSummaryCards organizations={organizations} selectedOrganization={organization} roleLabel={roleLabel} />
 
       <section className="workspace-section" aria-labelledby="owner-membership-title">
-        <h3 id="owner-membership-title">Membership overview</h3>
+        <h3 id="owner-membership-title">Workspace modules</h3>
         <p>Your verified membership in {organization.name} is <strong>{roleLabel}</strong>.</p>
-        <WorkspaceUnavailableNotice>
-          A member directory and membership-management API are not available yet. No other member records are shown.
-        </WorkspaceUnavailableNotice>
+        <div className="workspace-quick-links">
+          <Link className="secondary-button" href={`/workspace/projects${orgQuery}`}>Manage projects</Link>
+          <Link className="secondary-button" href={`/workspace/tasks${orgQuery}`}>Manage tasks</Link>
+          <Link className="secondary-button" href={`/workspace/members${orgQuery}`}>Members &amp; teams</Link>
+          <Link className="secondary-button" href={`/workspace/invitations${orgQuery}`}>Invitations</Link>
+          <Link className="secondary-button" href={`/workspace/reports${orgQuery}`}>Reports</Link>
+        </div>
       </section>
       <section className="workspace-section" aria-labelledby="owner-controls-title">
-        <h3 id="owner-controls-title">Owner controls</h3>
+        <h3 id="owner-controls-title">Owner settings</h3>
         <WorkspaceUnavailableNotice>
-          Organization settings and ownership-management actions are unavailable until their backend endpoints exist.
+          Organization settings and ownership-transfer actions remain unavailable because their backend endpoints are not implemented yet.
         </WorkspaceUnavailableNotice>
       </section>
     </OwnerWorkspaceLayout>

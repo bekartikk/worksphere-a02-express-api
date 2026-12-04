@@ -17,12 +17,19 @@ function getNavigation(role: WorkspaceShellRole): WorkspaceNavigationItem[] {
   return role === "account" ? [] : getRoleNavigation(role);
 }
 
+function withOrgParam(href: string, organizationId?: string) {
+  return organizationId && href.startsWith("/workspace")
+    ? `${href}?organizationId=${encodeURIComponent(organizationId)}`
+    : href;
+}
+
 export function WorkspaceShell({
   user,
   organizations,
   selectedOrganization,
   role,
   isPlatformAdmin = false,
+  currentPath = "/workspace",
   children
 }: Readonly<{
   user: SafeUser;
@@ -30,6 +37,7 @@ export function WorkspaceShell({
   selectedOrganization: OrganizationSummary | null;
   role: WorkspaceShellRole;
   isPlatformAdmin?: boolean;
+  currentPath?: string;
   children: React.ReactNode;
 }>) {
   const navigation = getNavigation(role);
@@ -58,7 +66,7 @@ export function WorkspaceShell({
         {showSidebar && (
           <aside className="workspace-sidebar" aria-label="Workspace navigation">
             {showOrganizationPicker && selectedOrganization && (
-              <form className="organization-picker" action="/workspace" method="get">
+              <form className="organization-picker" action={currentPath} method="get">
                 <label htmlFor="organizationId">Organization</label>
                 <select
                   id="organizationId"
@@ -75,31 +83,30 @@ export function WorkspaceShell({
             {navigation.length > 0 && (
               <div className="workspace-navigation-group">
                 <nav className="desktop-workspace-nav" aria-label={isPlatform ? "Platform administration" : "Organization workspace"}>
-                <ul className="workspace-nav">
-                  {navigation.map((item) => (
-                    <li key={item.label}>
-                      {item.available && item.href ? (
-                        <Link
-                          aria-current="page"
-                          href={selectedOrganization && item.href === "/workspace"
-                            ? `${item.href}?organizationId=${encodeURIComponent(selectedOrganization.id)}`
-                            : item.href}
-                        >
-                          {item.label}
-                        </Link>
-                      ) : (
-                        <span className="planned-nav" aria-disabled="true">
-                          <span>{item.label}</span><small>Unavailable</small>
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                  <ul className="workspace-nav">
+                    {navigation.map((item) => (
+                      <li key={item.label}>
+                        {item.available && item.href ? (
+                          <Link
+                            aria-current={item.href === currentPath ? "page" : undefined}
+                            href={withOrgParam(item.href, selectedOrganization?.id)}
+                          >
+                            {item.label}
+                          </Link>
+                        ) : (
+                          <span className="planned-nav" aria-disabled="true">
+                            <span>{item.label}</span><small>Unavailable</small>
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
                 </nav>
                 <MobileWorkspaceNavigation
                   items={navigation}
                   label={isPlatform ? "Platform administration" : "Organization workspace"}
                   organizationId={selectedOrganization?.id}
+                  currentPath={currentPath}
                 />
               </div>
             )}

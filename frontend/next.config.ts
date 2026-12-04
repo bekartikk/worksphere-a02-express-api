@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   async rewrites() {
     const apiOrigin = process.env.WORKSPHERE_API_ORIGIN ??
       (process.env.NODE_ENV === "production" ? undefined : "http://127.0.0.1:4000");

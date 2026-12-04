@@ -1,6 +1,6 @@
 # WorkSphere frontend
 
-WorkSphere uses the Next.js App Router, React 19, and TypeScript. This frontend currently provides a foundation homepage, login and registration, server-checked workspace entry points, and role-specific workspace presentations. Backend project and task routes exist in source, but this frontend has no project/task screens and this assessment has not verified their database migration or runtime behavior. Member-management, organization-directory, and platform operations remain unavailable where their frontend flows or backend APIs are missing.
+WorkSphere uses the Next.js App Router, React 19, and TypeScript. This frontend provides the public homepage, login and registration, invitation acceptance through [`AcceptInvitationCard`](src/components/workspaces/accept-invitation-card.tsx) on workspace pages, server-checked workspace entry points (`/workspace`, `/platform`), role-specific presentations, and interactive workspace views for projects, tasks, members, teams, invitations, and analytics reports. Playwright checks run against a local mock API; live Express HTTP-to-PostgreSQL coverage remains unverified.
 
 ## Architecture
 
@@ -18,6 +18,12 @@ WorkSphere uses the Next.js App Router, React 19, and TypeScript. This frontend 
 | `/login` | `src/app/login/page.tsx` | Server Component | Public (redirects if authenticated) | Login interface; accepts `returnTo` and `logout=unconfirmed` params |
 | `/register` | `src/app/register/page.tsx` | Server Component | Public (redirects if authenticated) | Registration interface; accepts `returnTo` param |
 | `/workspace` | `src/app/workspace/page.tsx` | Server Component | Authenticated session | Multi-tenant organization workspace with role dispatch and org picker |
+| `/workspace/projects` | `src/app/workspace/projects/page.tsx` | Server + Client | Organization member | Organization projects list, creation, and detail updates |
+| `/workspace/tasks` | `src/app/workspace/tasks/page.tsx` | Server + Client | Organization member | Task list, creation, assignment, status/priority updates |
+| `/workspace/members` | `src/app/workspace/members/page.tsx` | Server + Client | Organization member; roster restricted to Owner / Admin / Manager | Restricted organization member roster and team views |
+| `/workspace/teams` | `src/app/workspace/teams/page.tsx` | Server + Client | Organization member; management restricted by role | Team views and role-limited management |
+| `/workspace/invitations` | `src/app/workspace/invitations/page.tsx` | Server + Client | Owner / Admin | Invitation creation, listing, and revocation |
+| `/workspace/reports` | `src/app/workspace/reports/page.tsx` | Server + Client | Owner / Admin / Manager | Organization analytics overview or explicit unavailable state |
 | `/platform` | `src/app/platform/page.tsx` | Server Component | Platform Administrator | Isolated platform administration workspace (renders 403 on non-admin) |
 
 Boundary fallbacks:
@@ -51,12 +57,13 @@ Defined in `src/lib/workspace.mjs` and `src/components/workspaces/workspace-shel
 |---|---|---|---|---|---|
 | **Overview** | Active (`/workspace`) | Active (`/workspace`) | Active (`/workspace`) | Active (`/workspace`) | Active (`/platform`) |
 | **Organization settings** | Unavailable | Unavailable | Not in menu | Not in menu | Not in menu |
-| **Members** | Unavailable | Unavailable | Not in menu | Not in menu | Not in menu |
-| **Invitations** | Unavailable | Unavailable | Not in menu | Not in menu | Not in menu |
+| **Members** | Active (`/workspace/members`) | Active (`/workspace/members`) | Active (`/workspace/members`) | Not in menu | Not in menu |
+| **Teams** | Active (`/workspace/teams`) | Active (`/workspace/teams`) | Active (`/workspace/teams`) | Active (`/workspace/teams`) | Not in menu |
+| **Invitations** | Active (`/workspace/invitations`) | Active (`/workspace/invitations`) | Not in menu | Not in menu | Not in menu |
 | **Ownership** | Unavailable | Not in menu | Not in menu | Not in menu | Not in menu |
-| **Projects** | Unavailable | Unavailable | Unavailable | Unavailable | Not in menu |
-| **Tasks / My tasks** | Unavailable (Tasks) | Unavailable (Tasks) | Unavailable (Tasks) | Unavailable (My tasks) | Not in menu |
-| **Reports** | Unavailable | Unavailable | Unavailable | Not in menu | Not in menu |
+| **Projects** | Active (`/workspace/projects`) | Active (`/workspace/projects`) | Active (`/workspace/projects`) | Active (`/workspace/projects`) | Not in menu |
+| **Tasks / My tasks** | Active (`/workspace/tasks`) | Active (`/workspace/tasks`) | Active (`/workspace/tasks`) | Active (`/workspace/tasks`) | Not in menu |
+| **Reports** | Active (`/workspace/reports`) | Active (`/workspace/reports`) | Active (`/workspace/reports`) | Not in menu | Not in menu |
 | **Organization directory** | Not in menu | Not in menu | Not in menu | Not in menu | Unavailable |
 | **Platform operations** | Not in menu | Not in menu | Not in menu | Not in menu | Unavailable |
 | **Platform admin link** | Conditional link* | Hidden | Conditional link* | Conditional link* | N/A (current workspace) |
@@ -132,7 +139,7 @@ Validation is executed on submission via `validateLogin()` and `validateRegistra
 
 ## Role model and current limits
 
-Organization roles are `owner`, `admin`, `manager`, and `member`; the UI label for `manager` is **Project Manager**. Platform Administrator is a separate backend-verified status, not an organization role. Navigation differences are presentation only. No project/task data or membership-management actions are fabricated or shown as real. The platform page deliberately does not request organization or project data.
+Organization roles are `owner`, `admin`, `manager`, and `member`; the UI label for `manager` is **Project Manager**. Platform Administrator is a separate backend-verified status, not an organization role. Navigation differences are presentation only. Mock business data is confined to the E2E fixture; the UI does not fabricate unavailable live metrics. The platform page deliberately does not request organization or project data.
 
 ## Local development
 
@@ -168,7 +175,7 @@ Run the comprehensive end-to-end browser suite:
 npm run test:e2e
 ```
 
-The runner verifies port availability, starts the mock API on port 4311 and the Next.js server on port 3101, executes all 53 browser test cases, and cleanly shuts down both processes. The suite covers all five workspace presentations at mobile (375px), tablet (768px), and desktop (1440px), as well as login, registration, organization switching, keyboard navigation, and layout overflow at the supported viewports. These are mock-backed frontend checks, not evidence of backend authorization.
+The runner verifies port availability, starts the mock API on port 4311 and the Next.js server on port 3101, executes all 54 browser test cases, and cleanly shuts down both processes. The suite covers all five workspace presentations at mobile (375px), tablet (768px), and desktop (1440px), as well as login, registration, organization switching, keyboard navigation, and layout overflow at the supported viewports. These are mock-backed frontend checks, not evidence of backend authorization.
 
 For a dated evidence capture, set `WORKSPHERE_A01_EVIDENCE_DIR` to a new directory before running the suite. For example, from this directory in PowerShell:
 
@@ -234,9 +241,8 @@ The mock API (`frontend/e2e/mock-api-server.mjs`) provides pre-configured test a
    - Note the role badge **Project Manager** (verifying that backend `manager` is displayed as Project Manager).
    - Sign out and sign in as `member@example.test`.
    - Note the simplified menu showing only Overview, My tasks, and Projects.
-5. **Unavailable feature placeholders**:
-   - In any role workspace, inspect a navigation item other than Overview (e.g., Projects, Tasks, or Members).
-   - Verify the page states that the frontend screen is not available and displays no fake business data. Project/task routes exist in backend source, but their database/runtime behavior remains unverified until migration 0006 receives controlled local validation.
+5. **Workspace routes (`/workspace/{projects,tasks,members,teams,invitations,reports}`) & remaining placeholders**:
+   - Inspect the implemented project, task, member, team, invitation, and report routes (`src/app/workspace/*`), plus remaining unimplemented views such as organization settings and platform directory. Both isolated PostgreSQL test databases verified migrations `0001`–`0008`; live Express HTTP-to-PostgreSQL coverage remains unverified.
 6. **Platform Administrator boundary (`/platform`)**:
    - Sign in as a regular user (e.g. `member@example.test`) and attempt to navigate to `/platform`.
    - Observe the 403 "Access denied" page with a link to return to the workspace.
@@ -253,12 +259,12 @@ The mock API (`frontend/e2e/mock-api-server.mjs`) provides pre-configured test a
 
 ## Accessibility verification
 
-The automated browser suite checks semantic landmarks, labelled fields, validation announcements and focus, keyboard-operable navigation, focus outlines, role navigation, organization selection, and layout fit at mobile (375px), tablet (768px), and desktop (1440px) widths. These checks do not establish full WCAG conformance. The prior spot checks dated 2026-12-01 are historical and were not repeated during the 2026-12-02 responsive review. Before an assessment demonstration, manually test keyboard-only use, a screen reader, browser zoom/reflow, visible focus, and contrast at each role and viewport.
+The automated browser suite checks semantic landmarks, labelled fields, validation announcements and focus, keyboard-operable navigation, focus outlines, role navigation, organization selection, and layout fit at mobile (375px), tablet (768px), and desktop (1440px) widths. These checks do not establish full WCAG conformance. Manual screen-reader and 200% zoom/reflow evidence remains pending.
 
 The 2026-12-02 verification run used Node.js 20.18.0 and npm 10.8.2 in the available isolated Windows process. The recommended Node.js 22.23.5 / npm 10.9.9 baseline was not available there; rerun the commands above under that baseline if the assessor requires it.
 
-## Known backend limitations
+## Known backend & verification limitations
 
-The backend project and task routes exist in source, but this frontend does not yet provide project/task screens, and this assessment has not verified the database migration or runtime behavior those routes require. The UI therefore displays no project or task data. Invitation or membership management, organization settings, a platform organization directory, and platform operations also remain unavailable because their frontend flows and/or backend APIs are not implemented. Client-side role presentation is not a security boundary. Live cookie attributes, server-side session revocation, and tenant isolation must be verified against the backend and local PostgreSQL integration tests.
+While the frontend implements screens for projects, tasks, members, teams, invitations, and analytics reports against API contracts, organization settings, ownership transfers, a platform organization directory, and platform operations remain unimplemented. Automated frontend verification (`npm run test`, `npm run lint`, and Playwright E2E against `frontend/e2e/mock-api-server.mjs`) does not test live backend authorization or Express HTTP-to-PostgreSQL behavior. Separate PostgreSQL service-level tests verified migrations `0001`–`0008`; they do not establish live Express HTTP-to-PostgreSQL coverage. Client-side role presentation is not a security boundary.
 
-The official “Assessment 01 – Frontend architecture” handbook section has been cross-referenced against the implementation, tests, and dated evidence in [docs/assessment-01/A01_OFFICIAL_CROSSWALK.md](../docs/assessment-01/A01_OFFICIAL_CROSSWALK.md). The crosswalk records remaining acceptance actions and distinguishes mock-backed UI checks from the separately recorded live authentication flow. Assignment 01 is not yet complete for submission: the implementation remains uncommitted, current-build manual accessibility checks and the learner design explanation remain outstanding, and the 2026-12-02 automated run used Node.js 20.18.0/npm 10.8.2 rather than the documented Node.js 22.23.5/npm 10.9.9 baseline.
+For the A01 architecture walkthrough and limitations, see [the A01 demonstration guide](../docs/assessment-01/A01_DEMONSTRATION_GUIDE.md). The 54 Playwright passes are mock-backed; 14 mock-backed screenshots were recorded but are not included in this source publication.

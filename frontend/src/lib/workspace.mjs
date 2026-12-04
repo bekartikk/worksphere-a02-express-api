@@ -8,33 +8,35 @@ const ROLE_LABELS = Object.freeze({
 const ROLE_NAVIGATION = Object.freeze({
   owner: Object.freeze([
     { label: "Overview", href: "/workspace", available: true },
+    { label: "Projects", href: "/workspace/projects", available: true },
+    { label: "Tasks", href: "/workspace/tasks", available: true },
+    { label: "Members", href: "/workspace/members", available: true },
+    { label: "Invitations", href: "/workspace/invitations", available: true },
+    { label: "Reports", href: "/workspace/reports", available: true },
     { label: "Organization settings", href: null, available: false },
-    { label: "Members", href: null, available: false },
-    { label: "Invitations", href: null, available: false },
-    { label: "Ownership", href: null, available: false },
-    { label: "Projects", href: null, available: false },
-    { label: "Tasks", href: null, available: false },
-    { label: "Reports", href: null, available: false }
+    { label: "Ownership", href: null, available: false }
   ]),
   admin: Object.freeze([
     { label: "Overview", href: "/workspace", available: true },
-    { label: "Organization settings", href: null, available: false },
-    { label: "Members", href: null, available: false },
-    { label: "Invitations", href: null, available: false },
-    { label: "Projects", href: null, available: false },
-    { label: "Tasks", href: null, available: false },
-    { label: "Reports", href: null, available: false }
+    { label: "Projects", href: "/workspace/projects", available: true },
+    { label: "Tasks", href: "/workspace/tasks", available: true },
+    { label: "Members", href: "/workspace/members", available: true },
+    { label: "Invitations", href: "/workspace/invitations", available: true },
+    { label: "Reports", href: "/workspace/reports", available: true },
+    { label: "Organization settings", href: null, available: false }
   ]),
   manager: Object.freeze([
     { label: "Overview", href: "/workspace", available: true },
-    { label: "Projects", href: null, available: false },
-    { label: "Tasks", href: null, available: false },
-    { label: "Reports", href: null, available: false }
+    { label: "Projects", href: "/workspace/projects", available: true },
+    { label: "Tasks", href: "/workspace/tasks", available: true },
+    { label: "Teams", href: "/workspace/teams", available: true },
+    { label: "Reports", href: "/workspace/reports", available: true }
   ]),
   member: Object.freeze([
     { label: "Overview", href: "/workspace", available: true },
-    { label: "My tasks", href: null, available: false },
-    { label: "Projects", href: null, available: false }
+    { label: "My tasks", href: "/workspace/tasks", available: true },
+    { label: "Projects", href: "/workspace/projects", available: true },
+    { label: "Teams", href: "/workspace/teams", available: true }
   ])
 });
 

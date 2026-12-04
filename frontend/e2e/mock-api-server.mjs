@@ -44,6 +44,43 @@ let nextLogoutStatus = 204;
 let nextLogoutDelayMs = 0;
 let nextRegistrationDelayMs = 0;
 
+const orgProjects = new Map();
+const orgMilestones = new Map();
+const projectTasks = new Map();
+const taskComments = new Map();
+const orgTeams = new Map();
+const orgInvitations = new Map();
+
+function ensureOrgSeed(orgId) {
+  const now = "2026-12-01T00:00:00.000Z";
+  if (!orgProjects.has(orgId)) {
+    const projectId = `proj-${orgId}-1`;
+    orgProjects.set(orgId, [{
+      id: projectId, organizationId: orgId, name: "Seeded Roadmap", description: "Core deliverable",
+      status: "active", createdBy: "user-owner", createdAt: now, updatedAt: now, archivedAt: null
+    }]);
+    orgMilestones.set(projectId, [{
+      id: `ms-${projectId}-1`, organizationId: orgId, projectId, name: "Phase 1", description: null,
+      dueDate: "2026-12-15", position: 0, status: "active", createdBy: "user-owner", createdAt: now, updatedAt: now, archivedAt: null
+    }]);
+    projectTasks.set(projectId, [{
+      id: `task-${orgId}-1`, organizationId: orgId, projectId, milestoneId: null, parentTaskId: null,
+      title: "Assigned Member Task", description: "Update delivery status", status: "todo", priority: "high",
+      assigneeUserId: "user-member", dueDate: null, version: 1, createdBy: "user-manager",
+      createdAt: now, updatedAt: now, archivedAt: null
+    }]);
+  }
+  if (!orgTeams.has(orgId)) {
+    const teamId = `team-${orgId}-1`;
+    orgTeams.set(orgId, [{
+      id: teamId, organizationId: orgId, name: "Platform Team", description: "Core delivery",
+      createdByUserId: "user-owner", createdAt: now, updatedAt: now,
+      members: [{ organizationId: orgId, teamId, userId: "user-owner", role: "lead", addedByUserId: "user-owner", joinedAt: now }]
+    }]);
+  }
+  if (!orgInvitations.has(orgId)) orgInvitations.set(orgId, []);
+}
+
 function sendJson(response, status, value) {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   response.end(JSON.stringify(value));
@@ -229,6 +266,177 @@ const server = createServer(async (request, response) => {
     });
     response.end();
     return;
+  }
+
+  if (url.pathname.startsWith("/api/v1/organizations/")) {
+    if (!user) {
+      sendJson(response, 401, { error: { code: "UNAUTHENTICATED", message: "Please sign in" } });
+      return;
+    }
+    const parts = url.pathname.slice("/api/v1/organizations/".length).split("/");
+    const orgId = decodeURIComponent(parts[0] ?? "");
+    ensureOrgSeed(orgId);
+    const resource = parts[1] ?? "";
+    const now = new Date().toISOString();
+
+    if (resource === "projects") {
+      const projects = orgProjects.get(orgId);
+      if (parts.length === 2 && request.method === "GET") {
+        sendJson(response, 200, { projects: projects.filter((p) => !p.archivedAt) });
+        return;
+      }
+      if (parts.length === 2 && request.method === "POST") {
+        const body = await readJson(request);
+        const created = {
+          id: `proj-${randomBytes(4).toString("hex")}`, organizationId: orgId,
+          name: String(body.name ?? "").trim(), description: body.description ?? null,
+          status: "active", createdBy: user.id, createdAt: now, updatedAt: now, archivedAt: null
+        };
+        projects.push(created);
+        projectTasks.set(created.id, []);
+        orgMilestones.set(created.id, []);
+        sendJson(response, 201, { project: created });
+        return;
+      }
+      const projectId = decodeURIComponent(parts[2] ?? "");
+      const project = projects.find((p) => p.id === projectId);
+      if (!project) { sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Not found" } }); return; }
+      if (parts.length === 3 && request.method === "GET") {
+        sendJson(response, 200, { project });
+        return;
+      }
+      if (parts.length === 3 && request.method === "PATCH") {
+        const body = await readJson(request);
+        if (typeof body.name === "string") project.name = body.name.trim();
+        if (Object.hasOwn(body, "description")) project.description = body.description;
+        if (typeof body.archived === "boolean") {
+          project.status = body.archived ? "archived" : "active";
+          project.archivedAt = body.archived ? now : null;
+        }
+        project.updatedAt = now;
+        sendJson(response, 200, { project });
+        return;
+      }
+      if (parts[3] === "milestones") {
+        const list = orgMilestones.get(projectId) ?? [];
+        if (request.method === "GET") { sendJson(response, 200, { milestones: list }); return; }
+        if (request.method === "POST") {
+          const body = await readJson(request);
+          const created = {
+            id: `ms-${randomBytes(4).toString("hex")}`, organizationId: orgId, projectId,
+            name: String(body.name ?? "").trim(), description: body.description ?? null,
+            dueDate: body.dueDate ?? null, position: list.length, status: "active",
+            createdBy: user.id, createdAt: now, updatedAt: now, archivedAt: null
+          };
+          list.push(created);
+          orgMilestones.set(projectId, list);
+          sendJson(response, 201, { milestone: created });
+          return;
+        }
+      }
+      if (parts[3] === "tasks") {
+        const tasks = projectTasks.get(projectId) ?? [];
+        if (request.method === "GET") { sendJson(response, 200, { tasks }); return; }
+        if (request.method === "POST") {
+          const body = await readJson(request);
+          const created = {
+            id: `task-${randomBytes(4).toString("hex")}`, organizationId: orgId, projectId,
+            milestoneId: body.milestoneId ?? null, parentTaskId: body.parentTaskId ?? null,
+            title: String(body.title ?? "").trim(), description: body.description ?? null,
+            status: body.status ?? "todo", priority: body.priority ?? "normal",
+            assigneeUserId: body.assigneeUserId ?? null, dueDate: body.dueDate ?? null,
+            version: 1, createdBy: user.id, createdAt: now, updatedAt: now, archivedAt: null
+          };
+          tasks.push(created);
+          projectTasks.set(projectId, tasks);
+          sendJson(response, 201, { task: created });
+          return;
+        }
+      }
+    }
+
+    if (resource === "tasks" && parts[2]) {
+      const taskId = decodeURIComponent(parts[2]);
+      let foundTask = null;
+      for (const tasks of projectTasks.values()) {
+        const match = tasks.find((t) => t.id === taskId);
+        if (match) { foundTask = match; break; }
+      }
+      if (!foundTask) { sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Not found" } }); return; }
+      if (parts.length === 3 && request.method === "GET") { sendJson(response, 200, { task: foundTask }); return; }
+      if (parts.length === 3 && request.method === "PATCH") {
+        const body = await readJson(request);
+        Object.assign(foundTask, { ...body, version: foundTask.version + 1, updatedAt: now });
+        delete foundTask.expectedVersion;
+        sendJson(response, 200, { task: foundTask });
+        return;
+      }
+      if (parts[3] === "comments") {
+        const list = taskComments.get(taskId) ?? [];
+        if (request.method === "GET") { sendJson(response, 200, { comments: list, nextCursor: null }); return; }
+        if (request.method === "POST") {
+          const body = await readJson(request);
+          const created = { id: `cmt-${randomBytes(4).toString("hex")}`, taskId, authorUserId: user.id, body: String(body.body ?? "").trim(), createdAt: now };
+          list.unshift(created);
+          taskComments.set(taskId, list);
+          sendJson(response, 201, { comment: created });
+          return;
+        }
+      }
+      if (parts[3] === "activity" && request.method === "GET") {
+        sendJson(response, 200, { activity: [{ id: `act-${taskId}`, taskId, actorUserId: user.id, eventType: "task.created", taskVersion: 1, data: {}, createdAt: now }], nextCursor: null });
+        return;
+      }
+    }
+
+    if (resource === "members" && request.method === "GET") {
+      sendJson(response, 200, {
+        members: [
+          { id: "user-owner", fullName: "Avery Owner", role: "owner", joinedAt: "2026-01-01T00:00:00.000Z" },
+          { id: "user-manager", fullName: "Morgan Manager", role: "manager", joinedAt: "2026-01-01T00:00:00.000Z" },
+          { id: "user-member", fullName: "Mina Member", role: "member", joinedAt: "2026-01-01T00:00:00.000Z" }
+        ],
+        nextOffset: null
+      });
+      return;
+    }
+
+    if (resource === "teams") {
+      const teams = orgTeams.get(orgId);
+      if (parts.length === 2 && request.method === "GET") { sendJson(response, 200, { teams, nextOffset: null }); return; }
+      if (parts.length === 2 && request.method === "POST") {
+        const body = await readJson(request);
+        const created = { id: `team-${randomBytes(4).toString("hex")}`, organizationId: orgId, name: String(body.name ?? "").trim(), description: body.description ?? null, createdByUserId: user.id, createdAt: now, updatedAt: now, members: [] };
+        teams.push(created);
+        sendJson(response, 201, { team: created });
+        return;
+      }
+      const team = teams.find((t) => t.id === decodeURIComponent(parts[2] ?? ""));
+      if (!team) { sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Not found" } }); return; }
+      if (parts[3] === "members" && request.method === "GET") { sendJson(response, 200, { members: team.members ?? [], nextOffset: null }); return; }
+    }
+
+    if (resource === "invitations") {
+      const invitations = orgInvitations.get(orgId);
+      if (parts.length === 2 && request.method === "GET") { sendJson(response, 200, { invitations, nextOffset: null }); return; }
+      if (parts.length === 2 && request.method === "POST") {
+        const body = await readJson(request);
+        const created = {
+          id: `inv-${randomBytes(4).toString("hex")}`, organizationId: orgId,
+          email: String(body.email ?? "").trim().toLowerCase(), role: body.role ?? "member",
+          invitedByUserId: user.id, status: "pending", createdAt: now, expiresAt: "2026-12-31T00:00:00.000Z",
+          acceptedAt: null, acceptedByUserId: null, revokedAt: null, revokedByUserId: null
+        };
+        invitations.push(created);
+        sendJson(response, 201, { invitation: created, acceptanceToken: randomBytes(32).toString("base64url") });
+        return;
+      }
+    }
+
+    if (resource === "analytics") {
+      sendJson(response, 503, { error: { code: "ANALYTICS_UNAVAILABLE", message: "Analytics reporting is temporarily unavailable." } });
+      return;
+    }
   }
 
   sendJson(response, 404, { error: { code: "NOT_FOUND", message: "Not found" } });

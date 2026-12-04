@@ -4,14 +4,22 @@ import Link from "next/link";
 import { useState } from "react";
 import type { WorkspaceNavigationItem } from "@/lib/workspace.mjs";
 
+function withOrgParam(href: string, organizationId?: string) {
+  return organizationId && href.startsWith("/workspace")
+    ? `${href}?organizationId=${encodeURIComponent(organizationId)}`
+    : href;
+}
+
 export function MobileWorkspaceNavigation({
   items,
   label,
-  organizationId
+  organizationId,
+  currentPath = "/workspace"
 }: Readonly<{
   items: WorkspaceNavigationItem[];
   label: string;
   organizationId?: string;
+  currentPath?: string;
 }>) {
   const [expanded, setExpanded] = useState(false);
   const navigationId = "mobile-workspace-navigation";
@@ -29,26 +37,25 @@ export function MobileWorkspaceNavigation({
         {buttonLabel}
       </button>
       <nav id={navigationId} aria-label={label} hidden={!expanded}>
-          <ul className="workspace-nav">
-            {items.map((item) => (
-              <li key={item.label}>
-                {item.available && item.href ? (
-                  <Link
-                    aria-current="page"
-                    href={organizationId && item.href === "/workspace"
-                      ? `${item.href}?organizationId=${encodeURIComponent(organizationId)}`
-                      : item.href}
-                  >
-                    {item.label}
-                  </Link>
-                ) : (
-                  <span className="planned-nav" aria-disabled="true">
-                    <span>{item.label}</span><small>Unavailable</small>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
+        <ul className="workspace-nav">
+          {items.map((item) => (
+            <li key={item.label}>
+              {item.available && item.href ? (
+                <Link
+                  aria-current={item.href === currentPath ? "page" : undefined}
+                  href={withOrgParam(item.href, organizationId)}
+                  onClick={() => setExpanded(false)}
+                >
+                  {item.label}
+                </Link>
+              ) : (
+                <span className="planned-nav" aria-disabled="true">
+                  <span>{item.label}</span><small>Unavailable</small>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
       </nav>
     </div>
   );
