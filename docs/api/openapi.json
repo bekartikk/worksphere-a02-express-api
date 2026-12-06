@@ -1,0 +1,636 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "WorkSphere SaaS API",
+    "version": "1.0.0",
+    "description": "Multi-tenant WorkSphere REST & SSE API (Express Business API, isolated Authentication Gateway, Integrations, and FastAPI Analytics proxy). Tenant access derives strictly from validated session cookies and verified PostgreSQL organization memberships."
+  },
+  "servers": [
+    { "url": "http://127.0.0.1:4000", "description": "Local Express Business API" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-worksphere_session",
+        "description": "HttpOnly SameSite=Lax session cookie (`worksphere_session_dev` in development). State-changing requests also require an exact allowlisted Origin header."
+      },
+      "webhookHmac": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-WorkSphere-Signature",
+        "description": "HMAC-SHA256 signature (`t=<unix_sec>,v1=<hex>`) computed over `<timestamp>.<rawBody>`."
+      }
+    },
+    "responses": {
+      "InvalidRequest": { "description": "Request validation failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+      "Unauthenticated": { "description": "Authentication required", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+      "Forbidden": { "description": "Permission denied", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+      "NotFound": { "description": "Resource not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } },
+      "Conflict": { "description": "Resource conflict or quota exceeded", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorEnvelope" } } } }
+    },
+    "schemas": {
+      "ErrorEnvelope": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code", "message"],
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" }
+            }
+          }
+        }
+      },
+      "Attachment": {
+        "type": "object",
+        "required": ["id", "organizationId", "projectId", "taskId", "uploadedByUserId", "filename", "mediaType", "byteSize", "state", "createdAt", "updatedAt", "scanCompletedAt", "storageDeletedAt"],
+        "properties": {
+          "id": { "$ref": "#/components/schemas/Uuid" },
+          "organizationId": { "$ref": "#/components/schemas/Uuid" },
+          "projectId": { "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "taskId": { "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "uploadedByUserId": { "$ref": "#/components/schemas/Uuid" },
+          "filename": { "type": "string" },
+          "mediaType": { "anyOf": [{ "type": "string", "enum": ["application/pdf", "image/png", "image/jpeg", "image/webp"] }, { "type": "null" }] },
+          "byteSize": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 26214400 }, { "type": "null" }] },
+          "state": { "type": "string", "enum": ["pending", "available", "rejected", "deleted", "failed"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "scanCompletedAt": { "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] },
+          "storageDeletedAt": { "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] }
+        }
+      },
+      "AttachmentPage": { "type": "object", "required": ["attachments", "nextOffset"], "properties": { "attachments": { "type": "array", "items": { "$ref": "#/components/schemas/Attachment" } }, "nextOffset": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] } } },
+      "AttachmentEnvelope": { "type": "object", "required": ["attachment"], "properties": { "attachment": { "$ref": "#/components/schemas/Attachment" }, "replayed": { "type": "boolean" } } },
+      "AttachmentDeletionEnvelope": { "type": "object", "required": ["attachment"], "properties": { "attachment": { "type": "object", "required": ["id", "state"], "properties": { "id": { "$ref": "#/components/schemas/Uuid" }, "state": { "const": "deleted" } } } } },
+      "Uuid": { "type": "string", "format": "uuid" }
+    }
+  },
+  "paths": {
+    "/api/v1": {
+      "get": {
+        "summary": "API root metadata",
+        "responses": { "200": { "description": "Service name and API version" } }
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "summary": "Overall health status (checks PostgreSQL connectivity)",
+        "responses": {
+          "200": { "description": "Healthy" },
+          "503": { "description": "Database or dependency degraded" }
+        }
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "summary": "Readiness probe",
+        "responses": { "200": { "description": "Ready" }, "503": { "description": "Not ready" } }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "summary": "Register user and issue session cookie (proxied to isolated auth service)",
+        "responses": {
+          "201": { "description": "Registered and authenticated" },
+          "400": { "description": "Validation error" },
+          "403": { "description": "Origin rejected" },
+          "409": { "description": "Email already registered" },
+          "429": { "description": "Rate limited" }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "summary": "Authenticate user via isolated login-ticket flow and issue session cookie",
+        "responses": {
+          "200": { "description": "Authenticated" },
+          "401": { "description": "Invalid credentials" },
+          "403": { "description": "Origin rejected" },
+          "429": { "description": "Rate limited" }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "summary": "Revoke active session",
+        "security": [{ "cookieAuth": [] }],
+        "responses": { "204": { "description": "Logged out" }, "401": { "description": "Unauthenticated" } }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "summary": "Get authenticated user profile",
+        "security": [{ "cookieAuth": [] }],
+        "responses": { "200": { "description": "User record" }, "401": { "description": "Unauthenticated" } }
+      }
+    },
+    "/api/v1/organizations": {
+      "get": {
+        "summary": "Discover organizations for the active session",
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "200": { "description": "Returns an organizations array for the session actor; each item has id, name, slug, role, and createdAt. Users without memberships receive an empty array." },
+          "401": { "description": "Unauthenticated" },
+          "503": { "description": "Authentication context unavailable" }
+        }
+      },
+      "post": {
+        "summary": "Create an organization for the authenticated session actor (creator becomes owner)",
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "additionalProperties": false, "required": ["name", "slug"],
+            "properties": {
+              "name": { "type": "string", "description": "Trimmed by the service; the resulting value must be non-empty and at most 160 characters." },
+              "slug": { "type": "string", "description": "Trimmed and lowercased by the service; the resulting slug must be non-empty, at most 80 characters, and contain lowercase alphanumeric segments separated by single hyphens." }
+            }
+          } } }
+        },
+        "responses": {
+          "201": { "description": "Created; returns an organization object with id, name, slug, role, and createdAt" },
+          "400": { "description": "Invalid request" },
+          "401": { "description": "Unauthenticated" },
+          "403": { "description": "Origin rejected" },
+          "409": { "description": "Slug conflict" },
+          "429": { "description": "Rate limited" },
+          "503": { "description": "Organization service unavailable" }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects": {
+      "get": {
+        "summary": "List tenant projects",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "200": { "description": "Projects list" }, "401": { "description": "Unauthenticated" }, "404": { "description": "Non-member or not found" } }
+      },
+      "post": {
+        "summary": "Create project (owner/admin/manager)",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "201": { "description": "Project created" }, "403": { "description": "Forbidden role or origin" }, "404": { "description": "Non-member" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}": {
+      "get": {
+        "summary": "Get project details",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Project record" }, "404": { "description": "Not found" } }
+      },
+      "patch": {
+        "summary": "Update, archive, or restore project",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Project updated" }, "403": { "description": "Forbidden" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/milestones": {
+      "get": {
+        "summary": "List project milestones",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Milestones list" }, "404": { "description": "Not found" } }
+      },
+      "post": {
+        "summary": "Create project milestone",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "201": { "description": "Milestone created" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/milestones/{milestoneId}": {
+      "patch": {
+        "summary": "Update milestone",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "milestoneId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Milestone updated" }, "403": { "description": "Forbidden" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/tasks": {
+      "get": {
+        "summary": "List tasks in a project",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Tasks list" }, "404": { "description": "Not found" } }
+      },
+      "post": {
+        "summary": "Create task",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "201": { "description": "Task created" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/tasks/{taskId}": {
+      "get": {
+        "summary": "Get task detail",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "taskId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Task detail" }, "404": { "description": "Not found" } }
+      },
+      "patch": {
+        "summary": "Update task with optimistic concurrency (`version`) and post-commit SSE emission",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "taskId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Task updated" }, "403": { "description": "Forbidden" }, "409": { "description": "Stale version conflict (`TASK_VERSION_CONFLICT`)" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/tasks/{taskId}/comments": {
+      "get": {
+        "summary": "List task comments",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "taskId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Comments list" } }
+      },
+      "post": {
+        "summary": "Add task comment and publish SSE event after commit",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "taskId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "201": { "description": "Comment created" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/tasks/{taskId}/activity": {
+      "get": {
+        "summary": "Paginated task activity ledger",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "taskId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Activity entries and nextCursor" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/members": {
+      "get": {
+        "summary": "List the restricted organization roster (owner/admin/manager only)",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } },
+          { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 0, "maximum": 100000, "default": 0 } }
+        ],
+        "responses": {
+          "200": { "description": "Returns members with id, fullName, role, joinedAt and nextOffset; no email addresses are returned." },
+          "400": { "description": "Invalid pagination or organization ID" },
+          "401": { "description": "Unauthenticated" },
+          "403": { "description": "Roster access denied" },
+          "404": { "description": "Organization unavailable to this session" },
+          "503": { "description": "Organization service unavailable" }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/members/{userId}": {
+      "parameters": [
+        { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+        { "name": "userId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+      ],
+      "patch": {
+        "summary": "Update an organization membership role",
+        "description": "Owner may assign any organization role. Admin may assign manager or member only. Managers and members cannot change others' roles. The last owner cannot be demoted.",
+        "security": [{ "cookieAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "additionalProperties": false, "required": ["role"],
+            "properties": { "role": { "type": "string", "enum": ["owner", "admin", "manager", "member"] } }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Updated; returns member with id, role, and joinedAt" },
+          "400": { "description": "Invalid request or UUID" },
+          "401": { "description": "Unauthenticated" },
+          "403": { "description": "Role not permitted" },
+          "404": { "description": "Membership not found" },
+          "409": { "description": "Last-owner protection" },
+          "503": { "description": "Organization service unavailable" }
+        }
+      },
+      "delete": {
+        "summary": "Leave an organization or remove a member",
+        "description": "A member may remove their own membership. Owners and admins may remove other members. Last-owner removal is prevented.",
+        "security": [{ "cookieAuth": [] }],
+        "responses": {
+          "204": { "description": "Membership removed; no response body" },
+          "400": { "description": "Invalid UUID" },
+          "401": { "description": "Unauthenticated" },
+          "403": { "description": "Role not permitted" },
+          "404": { "description": "Membership not found" },
+          "409": { "description": "Last-owner protection" },
+          "503": { "description": "Organization service unavailable" }
+        }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/invitations": {
+      "get": {
+        "summary": "List invitations (owner/admin)",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "200": { "description": "Invitations list" }, "403": { "description": "Forbidden" } }
+      },
+      "post": {
+        "summary": "Create organization invitation (owner/admin)",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "201": { "description": "Invitation created" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/invitations/{invitationId}/revoke": {
+      "post": {
+        "summary": "Revoke active invitation",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "invitationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Invitation revoked" }, "403": { "description": "Forbidden" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/v1/invitations/accept": {
+      "post": {
+        "summary": "Accept invitation token for authenticated session user",
+        "security": [{ "cookieAuth": [] }],
+        "responses": { "200": { "description": "Membership granted" }, "400": { "description": "Invalid token" }, "404": { "description": "Not found/expired" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/teams": {
+      "get": {
+        "summary": "List organization teams",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "200": { "description": "Teams list" } }
+      },
+      "post": {
+        "summary": "Create team (owner/admin/manager)",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "201": { "description": "Team created" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/teams/{teamId}": {
+      "patch": {
+        "summary": "Update team",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "teamId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Team updated" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/teams/{teamId}/members": {
+      "get": {
+        "summary": "List team members",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "teamId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Team members" } }
+      },
+      "post": {
+        "summary": "Add organization member to team",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "teamId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "201": { "description": "Added to team" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/teams/{teamId}/members/{userId}": {
+      "patch": {
+        "summary": "Update team member role",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "teamId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "userId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Team role updated" } }
+      },
+      "delete": {
+        "summary": "Remove member from team",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "teamId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "userId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "204": { "description": "Removed from team" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/analytics/overview": {
+      "get": {
+        "summary": "Analytics overview report (proxied via signed HMAC context to FastAPI)",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "200": { "description": "Analytics report" }, "403": { "description": "Forbidden role (`member`) or tenant override" }, "503": { "description": "Analytics service unconfigured" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/analytics/projects": {
+      "get": {
+        "summary": "Project breakdown analytics report",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "200": { "description": "Projects analytics" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/analytics/workloads": {
+      "get": {
+        "summary": "Member workload analytics report",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "200": { "description": "Workloads analytics" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/analytics/throughput": {
+      "get": {
+        "summary": "Daily completion throughput analytics report",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "200": { "description": "Throughput analytics" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/projects/{projectId}/attachments": {
+      "get": {
+        "summary": "List project attachments (authenticated organization member)", "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "projectId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 100000, "default": 0 } }
+        ],
+        "responses": { "200": { "description": "Attachment page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentPage" } } } }, "400": { "$ref": "#/components/responses/InvalidRequest" }, "401": { "$ref": "#/components/responses/Unauthenticated" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      },
+      "post": {
+        "summary": "Upload private project attachment; owner/admin/manager only; scanner/storage required", "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "projectId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "X-Attachment-Filename", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 255 } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" } },
+          { "name": "Origin", "in": "header", "required": true, "description": "Must exactly match an allowed origin.", "schema": { "type": "string", "format": "uri" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
+        "responses": { "201": { "description": "New upload accepted after scan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentEnvelope" } } } }, "200": { "description": "Idempotent replay", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentEnvelope" } } } }, "400": { "$ref": "#/components/responses/InvalidRequest" }, "401": { "$ref": "#/components/responses/Unauthenticated" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" }, "413": { "description": "File exceeds 25 MiB" }, "415": { "description": "Unsupported file signature" }, "422": { "description": "Scanner rejected file" }, "429": { "description": "Per-user upload limit exceeded; Retry-After set" }, "503": { "description": "Scanner, storage, or persistent rate-limit dependency unavailable; fail closed" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/tasks/{taskId}/attachments": {
+      "get": {
+        "summary": "List task attachments (authenticated organization member)", "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "taskId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 50 } },
+          { "name": "offset", "in": "query", "schema": { "type": "integer", "minimum": 0, "maximum": 100000, "default": 0 } }
+        ],
+        "responses": { "200": { "description": "Attachment page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentPage" } } } }, "400": { "$ref": "#/components/responses/InvalidRequest" }, "401": { "$ref": "#/components/responses/Unauthenticated" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      },
+      "post": {
+        "summary": "Upload private task attachment; managers or members assigned to the task; scanner/storage required", "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "taskId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "X-Attachment-Filename", "in": "header", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 255 } },
+          { "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" } },
+          { "name": "Origin", "in": "header", "required": true, "description": "Must exactly match an allowed origin.", "schema": { "type": "string", "format": "uri" } }
+        ],
+        "requestBody": { "required": true, "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
+        "responses": { "201": { "description": "New upload accepted after scan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentEnvelope" } } } }, "200": { "description": "Idempotent replay", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentEnvelope" } } } }, "400": { "$ref": "#/components/responses/InvalidRequest" }, "401": { "$ref": "#/components/responses/Unauthenticated" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" }, "413": { "description": "File exceeds 25 MiB" }, "415": { "description": "Unsupported file signature" }, "422": { "description": "Scanner rejected file" }, "429": { "description": "Per-user upload limit exceeded; Retry-After set" }, "503": { "description": "Scanner, storage, or persistent rate-limit dependency unavailable; fail closed" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/attachments/{attachmentId}": {
+      "get": {
+        "summary": "Get attachment metadata (authenticated organization member)", "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "attachmentId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Attachment metadata", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentEnvelope" } } } }, "401": { "$ref": "#/components/responses/Unauthenticated" }, "404": { "$ref": "#/components/responses/NotFound" } }
+      },
+      "delete": {
+        "summary": "Soft-delete: owner/admin/manager; member only for own attachment on still-assigned task", "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "attachmentId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "Origin", "in": "header", "required": true, "schema": { "type": "string", "format": "uri" } }
+        ],
+        "responses": { "200": { "description": "Soft-deleted metadata", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentDeletionEnvelope" } } } }, "401": { "$ref": "#/components/responses/Unauthenticated" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "$ref": "#/components/responses/Conflict" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/attachments/{attachmentId}/content": {
+      "get": {
+        "summary": "Stream available private attachment content", "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "attachmentId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Private stream with attachment disposition, Cache-Control private/no-store and X-Content-Type-Options nosniff", "content": { "application/pdf": { "schema": { "type": "string", "format": "binary" } }, "image/png": { "schema": { "type": "string", "format": "binary" } }, "image/jpeg": { "schema": { "type": "string", "format": "binary" } }, "image/webp": { "schema": { "type": "string", "format": "binary" } } } }, "401": { "$ref": "#/components/responses/Unauthenticated" }, "404": { "$ref": "#/components/responses/NotFound" }, "503": { "description": "Private content storage unavailable" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/events/stream": {
+      "get": {
+        "summary": "Tenant-scoped Server-Sent Events stream with `Last-Event-ID` replay",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "200": { "description": "`text/event-stream` channel" }, "401": { "description": "Unauthenticated" }, "403": { "description": "Tenant override rejected" }, "404": { "description": "Non-member" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/integrations": {
+      "get": {
+        "summary": "List tenant integrations (owner/admin; secrets redacted)",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "200": { "description": "Sanitized integrations list" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/integrations/webhooks": {
+      "post": {
+        "summary": "Register HTTPS outbound webhook (owner/admin; SSRF-checked)",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [{ "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }],
+        "responses": { "201": { "description": "Webhook created" }, "400": { "description": "Validation or SSRF block" }, "403": { "description": "Forbidden" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/integrations/webhooks/{integrationId}/test": {
+      "post": {
+        "summary": "Send signed test webhook event",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "integrationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "200": { "description": "Delivery result" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/v1/organizations/{organizationId}/integrations/{integrationId}": {
+      "delete": {
+        "summary": "Revoke tenant integration",
+        "security": [{ "cookieAuth": [] }],
+        "parameters": [
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } },
+          { "name": "integrationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "204": { "description": "Revoked" }, "404": { "description": "Not found" } }
+      }
+    },
+    "/api/v1/integrations/webhooks/{provider}/{organizationId}": {
+      "post": {
+        "summary": "Verify and ingest signed third-party webhook (`worksphere`, `github`, `slack`)",
+        "security": [{ "webhookHmac": [] }],
+        "parameters": [
+          { "name": "provider", "in": "path", "required": true, "schema": { "type": "string", "enum": ["worksphere", "github", "slack"] } },
+          { "name": "organizationId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/Uuid" } }
+        ],
+        "responses": { "202": { "description": "Webhook verified and accepted" }, "401": { "description": "Invalid or stale HMAC signature" }, "403": { "description": "Payload tenant mismatch" }, "409": { "description": "Replay / duplicate delivery detected" } }
+      }
+    },
+    "/api/v1/platform/me": {
+      "get": {
+        "summary": "Platform administrator status check",
+        "security": [{ "cookieAuth": [] }],
+        "responses": { "200": { "description": "Platform admin verified" }, "403": { "description": "Not platform admin" } }
+      }
+    }
+  }
+}

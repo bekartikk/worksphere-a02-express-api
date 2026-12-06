@@ -1,0 +1,34 @@
+name: WorkSphere Manual Release & Deployment Gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: Target deployment environment (requires approval in GitHub Environments)
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+
+permissions:
+  contents: read
+
+jobs:
+  pre-deploy-gate:
+    name: Verify Release Readiness Before Deployment
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target_environment }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run DB-free infrastructure, worker, and repository contract checks
+        run: |
+          node --check workers/src/index.js
+          node --test workers/test/jobs-and-workers.test.js workers/test/webhook-transport.test.js
+          node --test tests/unit/a09-docker-config.test.js tests/unit/a10-git-collaboration.test.js tests/unit/a11-ci-workflows.test.js
+      - name: Deployment target reminder
+        run: |
+          echo "Manual deployment requires external PostgreSQL 17, Redis 7, TLS ingress, and scoped service credentials configured outside source control."

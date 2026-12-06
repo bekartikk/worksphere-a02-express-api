@@ -5,6 +5,7 @@ import { OwnerWorkspace } from "@/components/workspaces/owner-workspace";
 import { ProjectManagerWorkspace } from "@/components/workspaces/project-manager-workspace";
 import { WorkspaceShell } from "@/components/workspaces/workspace-shell";
 import { AcceptInvitationCard } from "@/components/workspaces/accept-invitation-card";
+import { CreateOrganizationCard } from "@/components/workspaces/create-organization-card";
 
 export function WorkspaceHome({
   user,
@@ -25,10 +26,13 @@ export function WorkspaceHome({
         <section className="workspace-section" aria-labelledby="organization-access-title">
           <h2 id="organization-access-title">Your organization access</h2>
           <div className="notice" role="status">
-            You are not a member of an organization yet. Enter an invitation token below or ask an organization owner or admin to invite your account email.
+            You are not a member of an organization yet. Create a new organization or enter an invitation token below.
           </div>
         </section>
-        <AcceptInvitationCard />
+        <div className="workspace-split">
+          <CreateOrganizationCard />
+          <AcceptInvitationCard />
+        </div>
       </WorkspaceShell>
     );
   }

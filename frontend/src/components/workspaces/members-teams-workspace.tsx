@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import {
   ApiError,
   addTeamMember,
@@ -8,9 +9,12 @@ import {
   listOrganizationMembers,
   listTeamMembers,
   listTeams,
+  removeOrganizationMember,
   removeTeamMember,
+  updateOrganizationMemberRole,
   updateTeamMemberRole,
   type OrganizationMemberRecord,
+  type OrganizationRole,
   type OrganizationSummary,
   type TeamMemberRecord,
   type TeamRecord,
@@ -18,11 +22,15 @@ import {
 } from "@/lib/api.mjs";
 
 export function MembersTeamsWorkspace({
-  organization
+  organization,
+  currentUserId
 }: Readonly<{
   organization: OrganizationSummary;
+  currentUserId?: string;
 }>) {
+  const router = useRouter();
   const canManageTeams = ["owner", "admin", "manager"].includes(organization.role);
+  const canManageOrgMembers = organization.role === "owner" || organization.role === "admin";
 
   const [members, setMembers] = useState<OrganizationMemberRecord[]>([]);
   const [membersNextOffset, setMembersNextOffset] = useState<number | null>(null);
@@ -176,6 +184,54 @@ export function MembersTeamsWorkspace({
     }
   }
 
+  function canEditOrgMember(member: OrganizationMemberRecord): boolean {
+    if (organization.role === "owner") return true;
+    if (organization.role === "admin") return member.role === "manager" || member.role === "member";
+    return false;
+  }
+
+  async function handleOrgRoleChange(userId: string, role: OrganizationRole) {
+    if (!canManageOrgMembers) return;
+    setStatusMessage(null);
+    try {
+      const updated = await updateOrganizationMemberRole(organization.id, userId, role);
+      setMembers((current) =>
+        current.map((item) => (item.id === userId ? { ...item, role: updated.role } : item))
+      );
+      setStatusMessage({ kind: "success", text: "Organization member role updated." });
+      if (currentUserId && userId === currentUserId) {
+        router.refresh();
+      }
+    } catch (error) {
+      setStatusMessage({
+        kind: "error",
+        text: error instanceof ApiError ? error.message : "Could not update organization member role."
+      });
+    }
+  }
+
+  async function handleRemoveOrgMember(userId: string) {
+    const isSelf = Boolean(currentUserId && userId === currentUserId);
+    if (!isSelf && !canManageOrgMembers) return;
+    setStatusMessage(null);
+    try {
+      await removeOrganizationMember(organization.id, userId);
+      if (isSelf) {
+        router.push("/workspace");
+        router.refresh();
+        return;
+      }
+      setMembers((current) => current.filter((item) => item.id !== userId));
+      if (selectedTeamId) void loadTeamRoster(selectedTeamId);
+      setStatusMessage({ kind: "success", text: "Member removed from organization." });
+    } catch (error) {
+      setStatusMessage({
+        kind: "error",
+        text: error instanceof ApiError ? error.message : "Could not remove organization member."
+      });
+    }
+  }
+
   const memberById = new Map(members.map((member) => [member.id, member]));
   const selectedTeam = teams.find((team) => team.id === selectedTeamId) ?? null;
 
@@ -204,20 +260,73 @@ export function MembersTeamsWorkspace({
           <section className="workspace-card" aria-labelledby="org-members-heading">
             <h2 id="org-members-heading">Organization members</h2>
             {!canManageTeams ? (
-              <div className="notice" role="status">
-                Organization member roster listing requires Owner, Organization Admin, or Project Manager role. You can view teams on the right.
+              <div className="workspace-stack">
+                <div className="notice" role="status">
+                  Organization member roster listing requires Owner, Organization Admin, or Project Manager role. You can view teams on the right.
+                </div>
+                {currentUserId && (
+                  <div>
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      onClick={() => void handleRemoveOrgMember(currentUserId)}
+                    >
+                      Leave organization
+                    </button>
+                  </div>
+                )}
               </div>
             ) : members.length === 0 ? (
               <div className="notice" role="status">No organization members found.</div>
             ) : (
               <>
                 <ul className="compact-list">
-                  {members.map((member) => (
-                    <li key={member.id}>
-                      <span><strong>{member.fullName}</strong></span>
-                      <small>{member.role} · joined {new Date(member.joinedAt).toLocaleDateString()}</small>
-                    </li>
-                  ))}
+                  {members.map((member) => {
+                    const isSelf = Boolean(currentUserId && member.id === currentUserId);
+                    const editable = canEditOrgMember(member);
+                    const assignableRoles: OrganizationRole[] = organization.role === "owner"
+                      ? ["owner", "admin", "manager", "member"]
+                      : ["manager", "member"];
+                    return (
+                      <li key={member.id} className="team-member-row">
+                        <div>
+                          <span><strong>{member.fullName}</strong></span>
+                          <div>
+                            <small>{member.role} · joined {new Date(member.joinedAt).toLocaleDateString()}</small>
+                          </div>
+                        </div>
+                        {(editable || isSelf) && (
+                          <div className="task-inline-controls">
+                            {editable && (
+                              <>
+                                <label className="sr-only" htmlFor={`org-role-${member.id}`}>
+                                  Role for {member.fullName}
+                                </label>
+                                <select
+                                  id={`org-role-${member.id}`}
+                                  value={member.role}
+                                  onChange={(event) =>
+                                    void handleOrgRoleChange(member.id, event.target.value as OrganizationRole)
+                                  }
+                                >
+                                  {assignableRoles.map((r) => (
+                                    <option key={r} value={r}>{r}</option>
+                                  ))}
+                                </select>
+                              </>
+                            )}
+                            <button
+                              className="secondary-button"
+                              type="button"
+                              onClick={() => void handleRemoveOrgMember(member.id)}
+                            >
+                              {isSelf ? "Leave" : "Remove"}
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
                 {membersNextOffset !== null && (
                   <button
@@ -227,6 +336,12 @@ export function MembersTeamsWorkspace({
                       .then((page) => {
                         setMembers((current) => [...current, ...page.members]);
                         setMembersNextOffset(page.nextOffset);
+                      })
+                      .catch((error) => {
+                        setStatusMessage({
+                          kind: "error",
+                          text: error instanceof ApiError ? error.message : "Could not load more members."
+                        });
                       })}
                   >
                     Load more members
@@ -294,6 +409,12 @@ export function MembersTeamsWorkspace({
                       .then((page) => {
                         setTeams((current) => [...current, ...page.teams]);
                         setTeamsNextOffset(page.nextOffset);
+                      })
+                      .catch((error) => {
+                        setStatusMessage({
+                          kind: "error",
+                          text: error instanceof ApiError ? error.message : "Could not load more teams."
+                        });
                       })}
                   >
                     Load more teams

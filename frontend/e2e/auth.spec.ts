@@ -50,6 +50,99 @@ async function signIn(page: Page, email = "manager@example.test") {
   await expect(page).toHaveURL(/\/workspace(?:\?|$)/);
 }
 
+const mockedAttachment = {
+  id: "attachment-1",
+  organizationId: "organization-manager",
+  projectId: "proj-organization-manager-1",
+  taskId: null,
+  uploadedByUserId: "user-manager",
+  filename: "brief.pdf",
+  mediaType: "application/pdf",
+  byteSize: 8,
+  state: "available",
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+  scanCompletedAt: "2026-12-01T00:00:00.000Z",
+  storageDeletedAt: null
+};
+
+test("project attachments list and download through the scoped mocked API", async ({ page }) => {
+  await page.route("**/api/v1/organizations/*/projects/*/attachments*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ attachments: [mockedAttachment], nextOffset: null })
+    });
+  });
+  let downloadPath = "";
+  await page.route("**/api/v1/organizations/*/attachments/attachment-1/content", async (route) => {
+    downloadPath = new URL(route.request().url()).pathname;
+    await route.fulfill({ status: 200, contentType: "application/pdf", body: "%PDF-1.7" });
+  });
+
+  await signIn(page);
+  await page.goto("/workspace/projects");
+  const attachments = page.getByRole("region", { name: "Project attachments" });
+  await expect(attachments.getByText("brief.pdf")).toBeVisible();
+  await expect(attachments.getByText("application/pdf · 8 B")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await attachments.getByRole("button", { name: "Download brief.pdf" }).click();
+  expect((await download).suggestedFilename()).toBe("brief.pdf");
+  expect(downloadPath).toMatch(/^\/api\/v1\/organizations\/[^/]+\/attachments\/attachment-1\/content$/u);
+});
+
+test("project attachment upload uses raw bytes and reports scanner unavailability accessibly", async ({ page }) => {
+  let captured: { method: string; contentType: string | undefined; filename: string | undefined; body: Buffer | null } | null = null;
+  let finishUpload: () => void = () => {};
+  const uploadPaused = new Promise<void>((resolve) => { finishUpload = resolve; });
+  await page.route("**/api/v1/organizations/*/projects/*/attachments*", async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ attachments: [], nextOffset: null }) });
+      return;
+    }
+    const request = route.request();
+    captured = {
+      method: request.method(),
+      contentType: request.headers()["content-type"],
+      filename: request.headers()["x-attachment-filename"],
+      body: request.postDataBuffer()
+    };
+    await uploadPaused;
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ error: { code: "SCANNER_UNAVAILABLE", message: "private scanner detail" } })
+    });
+  });
+
+  await signIn(page);
+  await page.goto("/workspace/projects");
+  const upload = page.getByRole("region", { name: "Add attachment" });
+  const input = upload.getByLabel("Choose a file");
+  await input.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not supported") });
+  await expect(upload.getByRole("alert")).toContainText("PDF, PNG, JPEG, or WebP");
+
+  await input.setInputFiles({ name: "brief.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7") });
+  const uploadResponse = page.waitForResponse((response) =>
+    response.url().includes("/api/v1/organizations/") && response.url().includes("/attachments") && response.request().method() === "POST"
+  );
+  await upload.getByRole("button", { name: "Upload attachment" }).click();
+  await expect(upload.getByRole("status")).toContainText("Uploading and checking");
+  await expect(upload.getByRole("button", { name: "Uploading…" })).toBeDisabled();
+  await expect.poll(() => captured?.method).toBe("POST");
+  finishUpload();
+  expect((await uploadResponse).status()).toBe(503);
+  await expect(upload.getByRole("alert")).toContainText("File scanning is unavailable. Uploads are temporarily disabled.");
+  await expect(input).not.toHaveAttribute("aria-invalid", "true");
+  expect(await upload.getByText("private scanner detail").count()).toBe(0);
+  expect(captured).toMatchObject({
+    method: "POST",
+    contentType: "application/octet-stream",
+    filename: "brief.pdf",
+    body: Buffer.from("%PDF-1.7")
+  });
+});
+
 test("redirects an unauthenticated visitor away from the workspace", async ({ page }) => {
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fworkspace/);

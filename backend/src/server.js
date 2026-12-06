@@ -1,15 +1,15 @@
 import { app } from "./app.js";
 import { env } from "./config/env.js";
+import { checkDatabase, pool } from "./db/pool.js";
+import { installGracefulShutdown } from "./server-lifecycle.js";
 
-const server = app.listen(env.port, () => {
-  console.log(`WorkSphere API listening on http://localhost:${env.port}`);
-});
-
-function shutdown(signal) {
-  console.log(`${signal} received; shutting down gracefully`);
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(1), 10000).unref();
+try {
+  await checkDatabase();
+} catch {
+  console.error("WorkSphere API startup blocked: configure an available database connection using the worksphere_app runtime role.");
+  await pool?.end().catch(() => {});
+  process.exit(1);
 }
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
+const server = app.listen(env.port, env.host, () => console.log(`WorkSphere API gateway listening on port ${env.port}`));
+installGracefulShutdown({ server, closeResources: () => pool?.end() });

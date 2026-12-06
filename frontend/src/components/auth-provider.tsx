@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { getCurrentUser, logout as requestLogout, type SafeUser } from "@/lib/api.mjs";
+import { restoreCurrentUser, logout as requestLogout, type SafeUser } from "@/lib/api.mjs";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated" | "unavailable";
 interface AuthContextValue {
@@ -24,7 +24,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     const checkId = ++authCheckId.current;
     setStatus("loading");
     try {
-      const result = await getCurrentUser();
+      const result = await restoreCurrentUser();
       if (checkId !== authCheckId.current) return;
       if (result.status === "authenticated") {
         setUser(result.user);
@@ -44,7 +44,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   useEffect(() => {
     let active = true;
     const checkId = ++authCheckId.current;
-    getCurrentUser().then((result) => {
+    restoreCurrentUser().then((result) => {
       if (!active || checkId !== authCheckId.current) return;
       if (result.status === "authenticated") {
         setUser(result.user);

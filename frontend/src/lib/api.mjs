@@ -15,7 +15,17 @@ const SAFE_MESSAGES = Object.freeze({
   CONFLICT: "This action conflicts with an existing record. Refresh and try again.",
   TASK_VERSION_CONFLICT: "This task changed since you opened it. Reload and try again.",
   ANALYTICS_UNAVAILABLE: "Analytics reporting is temporarily unavailable.",
-  TOO_MANY_REQUESTS: "Too many attempts. Please wait and try again."
+  TOO_MANY_REQUESTS: "Too many attempts. Please wait and try again.",
+  ATTACHMENT_TOO_LARGE: "This file is larger than the 25 MB upload limit.",
+  UNSUPPORTED_MEDIA_TYPE: "This file type is not supported. Choose a PDF, PNG, JPEG, or WebP file.",
+  ATTACHMENT_REJECTED: "This file did not pass the security scan and was not made available.",
+  SCANNER_UNAVAILABLE: "File scanning is unavailable. Uploads are temporarily disabled.",
+  ATTACHMENT_STORAGE_UNAVAILABLE: "Attachment storage is temporarily unavailable.",
+  ATTACHMENT_CONTENT_UNAVAILABLE: "This attachment cannot be downloaded right now. Please try again later.",
+  ATTACHMENT_CONFLICT: "This attachment action conflicts with its current state. Refresh and try again.",
+  ATTACHMENT_QUOTA_EXCEEDED: "This organization has reached its attachment storage limit.",
+  RATE_LIMIT_UNAVAILABLE: "Uploads are temporarily unavailable. Please try again later.",
+  SERVICE_UNAVAILABLE: "Attachment service is temporarily unavailable. Please try again later."
 });
 
 export class ApiError extends Error {
@@ -49,6 +59,48 @@ async function readJson(response) {
   }
 }
 
+function errorFromResponse(response, payload) {
+  const code = typeof payload?.error?.code === "string" ? payload.error.code : "REQUEST_FAILED";
+  const message = SAFE_MESSAGES[code] ?? (response.status >= 500
+    ? "The service is temporarily unavailable. Please try again."
+    : "The request could not be completed.");
+  return new ApiError(response.status, code, message, {
+    currentVersion: payload?.error?.currentVersion
+  });
+}
+
+function validateAttachment(value) {
+  const states = new Set(["pending", "available", "failed", "rejected", "deleted"]);
+  const mediaTypes = new Set(["application/pdf", "image/png", "image/jpeg", "image/webp"]);
+  if (!value || typeof value !== "object" || typeof value.id !== "string" ||
+      typeof value.organizationId !== "string" || typeof value.projectId !== "string" ||
+      !(value.taskId === null || typeof value.taskId === "string") ||
+      typeof value.uploadedByUserId !== "string" || typeof value.filename !== "string" ||
+      !(value.mediaType === null || mediaTypes.has(value.mediaType)) ||
+      !(value.byteSize === null || (Number.isSafeInteger(value.byteSize) && value.byteSize >= 1)) ||
+      !states.has(value.state) || typeof value.createdAt !== "string" ||
+      typeof value.updatedAt !== "string" ||
+      !(value.scanCompletedAt === null || typeof value.scanCompletedAt === "string") ||
+      !(value.storageDeletedAt === null || typeof value.storageDeletedAt === "string")) {
+    throw new ApiError(502, "INVALID_RESPONSE", "The service returned an unexpected attachment response.");
+  }
+  return {
+    id: value.id,
+    organizationId: value.organizationId,
+    projectId: value.projectId,
+    taskId: value.taskId,
+    uploadedByUserId: value.uploadedByUserId,
+    filename: value.filename,
+    mediaType: value.mediaType,
+    byteSize: value.byteSize,
+    state: value.state,
+    createdAt: value.createdAt,
+    updatedAt: value.updatedAt,
+    scanCompletedAt: value.scanCompletedAt,
+    storageDeletedAt: value.storageDeletedAt
+  };
+}
+
 async function request(path, { method = "GET", body } = {}) {
   let response;
   try {
@@ -68,13 +120,7 @@ async function request(path, { method = "GET", body } = {}) {
 
   const payload = response.status === 204 ? null : await readJson(response);
   if (!response.ok) {
-    const code = typeof payload?.error?.code === "string" ? payload.error.code : "REQUEST_FAILED";
-    const message = SAFE_MESSAGES[code] ?? (response.status >= 500
-      ? "The service is temporarily unavailable. Please try again."
-      : "The request could not be completed.");
-    throw new ApiError(response.status, code, message, {
-      currentVersion: payload?.error?.currentVersion
-    });
+    throw errorFromResponse(response, payload);
   }
   if (response.status !== 204 && payload === null) {
     throw new ApiError(502, "INVALID_RESPONSE", "The service returned an unexpected response.");
@@ -137,6 +183,25 @@ export async function getCurrentUser() {
   }
 }
 
+export async function refreshSession() {
+  const payload = await request("/auth/refresh", { method: "POST" });
+  return { user: validateUser(payload?.user) };
+}
+
+export async function restoreCurrentUser() {
+  const current = await getCurrentUser();
+  if (current.status === "authenticated") return current;
+
+  try {
+    const refreshed = await refreshSession();
+    return { status: "authenticated", user: refreshed.user };
+  } catch (error) {
+    // Refresh is optional and may be disabled by server configuration.
+    if (error instanceof ApiError && (error.status === 401 || error.status === 404)) return current;
+    throw error;
+  }
+}
+
 export async function discoverOrganizations() {
   const payload = await request("/organizations");
   if (!Array.isArray(payload?.organizations)) {
@@ -156,6 +221,33 @@ export async function discoverOrganizations() {
       createdAt: organization.createdAt
     };
   });
+}
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+
+export async function createOrganization(input) {
+  const name = typeof input?.name === "string" ? input.name.trim() : "";
+  const slug = typeof input?.slug === "string" ? input.slug.trim().toLowerCase() : "";
+  if (!name || name.length > 160 || !slug || slug.length > 80 || !SLUG_PATTERN.test(slug)) {
+    throw new ApiError(400, "INVALID_REQUEST", SAFE_MESSAGES.INVALID_REQUEST);
+  }
+  const payload = await request("/organizations", {
+    method: "POST",
+    body: { name, slug }
+  });
+  const organization = payload?.organization;
+  if (!organization || typeof organization.id !== "string" || typeof organization.name !== "string" ||
+      typeof organization.slug !== "string" || !ORGANIZATION_ROLES.has(organization.role) ||
+      typeof organization.createdAt !== "string") {
+    throw new ApiError(502, "INVALID_RESPONSE", "The service returned an unexpected organization response.");
+  }
+  return {
+    id: organization.id,
+    name: organization.name,
+    slug: organization.slug,
+    role: organization.role,
+    createdAt: organization.createdAt
+  };
 }
 
 function orgPath(organizationId, suffix) {
@@ -273,6 +365,28 @@ export async function listOrganizationMembers(organizationId, { limit = 50, offs
   return { members: payload.members, nextOffset: payload.nextOffset ?? null };
 }
 
+export async function updateOrganizationMemberRole(organizationId, userId, role) {
+  if (!ORGANIZATION_ROLES.has(role)) {
+    throw new ApiError(400, "INVALID_REQUEST", SAFE_MESSAGES.INVALID_REQUEST);
+  }
+  const payload = await request(orgPath(organizationId, `/members/${encodeURIComponent(userId)}`), {
+    method: "PATCH",
+    body: { role }
+  });
+  const member = payload?.member;
+  if (!member || typeof member.id !== "string" || !ORGANIZATION_ROLES.has(member.role) ||
+      typeof member.joinedAt !== "string") {
+    throw new ApiError(502, "INVALID_RESPONSE", "Unexpected member update response.");
+  }
+  return member;
+}
+
+export async function removeOrganizationMember(organizationId, userId) {
+  await request(orgPath(organizationId, `/members/${encodeURIComponent(userId)}`), {
+    method: "DELETE"
+  });
+}
+
 export async function listTeams(organizationId, { limit = 50, offset = 0 } = {}) {
   const payload = await request(orgPath(organizationId, `/teams${buildQuery({ limit, offset })}`));
   if (!Array.isArray(payload?.teams)) throw new ApiError(502, "INVALID_RESPONSE", "Unexpected teams response.");
@@ -363,4 +477,96 @@ export async function acceptInvitation(token) {
 
 export async function getAnalyticsOverview(organizationId, query = {}) {
   return request(orgPath(organizationId, `/analytics/overview${buildQuery(query)}`));
+}
+
+export function validateAttachmentFile(file) {
+  const maxBytes = 25 * 1024 * 1024;
+  const allowedExtensions = new Set(["pdf", "png", "jpg", "jpeg", "webp"]);
+  if (!file || typeof file.name !== "string" || !Number.isSafeInteger(file.size)) {
+    return "Choose a file to upload.";
+  }
+  const filename = file.name.trim();
+  if (!filename || filename.length > 255 || /[\u0000-\u001f\u007f-\u009f/\\]/u.test(filename) || filename === "." || filename === "..") {
+    return "The filename is not supported. Rename the file and try again.";
+  }
+  if ([...filename].some((character) => character.codePointAt(0) > 0xff)) {
+    return "This upload endpoint cannot safely send that filename. Rename it using basic Latin characters and try again.";
+  }
+  if (file.size < 1) return "Choose a non-empty file.";
+  if (file.size > maxBytes) return "This file is larger than the 25 MB upload limit.";
+  const extension = filename.includes(".") ? filename.split(".").pop()?.toLowerCase() : "";
+  if (!extension || !allowedExtensions.has(extension)) {
+    return "This file type is not supported. Choose a PDF, PNG, JPEG, or WebP file.";
+  }
+  return null;
+}
+
+export async function listProjectAttachments(organizationId, projectId, { limit = 25, offset = 0 } = {}) {
+  const payload = await request(orgPath(organizationId, `/projects/${encodeURIComponent(projectId)}/attachments${buildQuery({ limit, offset })}`));
+  if (!Array.isArray(payload?.attachments)) throw new ApiError(502, "INVALID_RESPONSE", "Unexpected attachments response.");
+  return { attachments: payload.attachments.map(validateAttachment), nextOffset: payload.nextOffset ?? null };
+}
+
+export async function listTaskAttachments(organizationId, taskId, { limit = 25, offset = 0 } = {}) {
+  const payload = await request(orgPath(organizationId, `/tasks/${encodeURIComponent(taskId)}/attachments${buildQuery({ limit, offset })}`));
+  if (!Array.isArray(payload?.attachments)) throw new ApiError(502, "INVALID_RESPONSE", "Unexpected attachments response.");
+  return { attachments: payload.attachments.map(validateAttachment), nextOffset: payload.nextOffset ?? null };
+}
+
+export async function getAttachmentMetadata(organizationId, attachmentId) {
+  const payload = await request(orgPath(organizationId, `/attachments/${encodeURIComponent(attachmentId)}`));
+  if (!payload?.attachment) throw new ApiError(502, "INVALID_RESPONSE", "Unexpected attachment metadata response.");
+  return validateAttachment(payload.attachment);
+}
+
+export async function uploadAttachment(organizationId, target, file, filename, idempotencyKey) {
+  const projectId = target?.projectId;
+  const taskId = target?.taskId;
+  if ((typeof projectId === "string") === (typeof taskId === "string") ||
+      !file || typeof filename !== "string" || !filename.trim() || filename.length > 255 ||
+      /[\u0000-\u001f\u007f-\u009f/\\]/u.test(filename) ||
+      typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(idempotencyKey)) {
+    throw new ApiError(400, "INVALID_REQUEST", SAFE_MESSAGES.INVALID_REQUEST);
+  }
+  const suffix = projectId
+    ? `/projects/${encodeURIComponent(projectId)}/attachments`
+    : `/tasks/${encodeURIComponent(taskId)}/attachments`;
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${orgPath(organizationId, suffix)}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "X-Attachment-Filename": filename.trim(),
+        "Idempotency-Key": idempotencyKey
+      },
+      body: file,
+      cache: "no-store"
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_UNAVAILABLE", "Unable to reach WorkSphere. Check your connection and try again.");
+  }
+  const payload = await readJson(response);
+  if (!response.ok) throw errorFromResponse(response, payload);
+  if (!payload?.attachment || typeof payload.replayed !== "boolean") {
+    throw new ApiError(502, "INVALID_RESPONSE", "The service returned an unexpected upload response.");
+  }
+  return { attachment: validateAttachment(payload.attachment), replayed: payload.replayed };
+}
+
+export async function downloadAttachment(organizationId, attachmentId) {
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${orgPath(organizationId, `/attachments/${encodeURIComponent(attachmentId)}/content`)}`, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { Accept: "application/octet-stream" },
+      cache: "no-store"
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_UNAVAILABLE", "Unable to reach WorkSphere. Check your connection and try again.");
+  }
+  if (!response.ok) throw errorFromResponse(response, await readJson(response));
+  return { blob: await response.blob() };
 }

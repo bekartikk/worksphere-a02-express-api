@@ -115,3 +115,13 @@ ok 20 - server auth cookie name follows the backend local and secure environment
 
 Process exit code: 0
 Runtime: Node.js v20.18.0; npm 10.8.2
+
+## Follow-up after E2E child-process environment isolation
+
+This follow-up supplements the original 20-test run above. It records the later
+verified `npm.cmd test` result after adding the child-environment isolation
+tests; the command was not rerun while preparing this documentation update.
+
+Command: `npm.cmd test`
+Result: 22 tests passed, 0 failed, 0 skipped; exit code 0
+Runtime: Node.js v20.18.0; npm 10.8.2

@@ -2,7 +2,7 @@
 
 **Handbook:** WorkSphere Project Assessment Handbook, Version 1.0
 **Assessment section:** “Assessment 01 – Frontend architecture”
-**Evidence review date:** 2026-12-02
+**Evidence review date:** 2026-12-04
 
 This crosswalk is based on the A01 section supplied in the conversation and its implementation checklist, acceptance criteria, and evidence/deliverable requirements, cross-checked against the current repository and captured evidence. Later assessment areas are out of scope. Requirement wording below is kept faithful to the supplied A01 material; it is quoted where a short official phrase is available and otherwise condensed without adding a new requirement.
 
@@ -32,18 +32,18 @@ The 19 rows below enumerate the A01 implementation requirements from the supplie
 | 5 | Provide a Member role-specific layout. | `frontend/src/components/workspaces/member-workspace.tsx`, `workspace-layouts.tsx`, `workspace-shell.tsx` | Member navigation and responsive E2E cases | Member screenshots at three widths | **COMPLETE** | The view uses membership/session data and explicit unavailable/empty states; it does not fabricate work records. |
 | 6 | Use Server and Client Components deliberately. | Server pages: `frontend/src/app/workspace/page.tsx`, `platform/page.tsx`, `login/page.tsx`, `register/page.tsx`; client components: `frontend/src/components/auth-provider.tsx`, `auth-form.tsx`, `sign-out-button.tsx`, `workspaces/mobile-workspace-navigation.tsx` | TypeScript/build and browser interaction checks | `typescript-check.txt`, `production-build.txt`, E2E log | **COMPLETE** | Session/protected-page checks remain server-side; client components contain interaction state. |
 | 7 | Provide reusable forms. | `frontend/src/components/auth-form.tsx`; `frontend/src/lib/api.mjs` | `frontend/test/auth-api.test.mjs`; login/register E2E | Unit and E2E logs | **COMPLETE** | One mode-based form serves login and registration. No unsupported business forms are implied. |
-| 8 | Provide accessible navigation. | `frontend/src/components/workspaces/workspace-shell.tsx`, `mobile-workspace-navigation.tsx`; `frontend/src/app/globals.css` | `frontend/e2e/auth.spec.ts` semantic, keyboard/focus, navigation, and viewport cases | E2E log/screenshots; historical 2026-12-01 spot checks; limited user-reported manual results below; separate Codex Chrome attempt record below | **PARTIAL** | The learner reports manual passes for the homepage, login, registration, and Owner workspace, plus Narrator, 200% zoom/reflow, and contrast checks. Other role workspaces and organization-switching accessibility remain unreported; Narrator, zoom, and contrast scope was not fully specified. Results were not independently observed or accompanied by screenshots, and do not establish full WCAG conformance. |
+| 8 | Provide accessible navigation. | `frontend/src/components/workspaces/workspace-shell.tsx`, `mobile-workspace-navigation.tsx`; `frontend/src/app/globals.css` | `frontend/e2e/auth.spec.ts` semantic, keyboard/focus, navigation, and viewport cases | E2E log/screenshots; historical 2026-12-01 spot checks; 2026-12-02 historical records; 2026-12-04 user-reported record in `evidence/2026-12-04-a01-manual-accessibility/` | **PARTIAL** | The learner reports passing keyboard and Windows Narrator checks across Homepage, Login, Registration, Owner workspace, Member workspace, Organization switching, Workspace modules, and Platform access-denied page; passing 200% browser zoom checks across Homepage, Login, Registration, Owner workspace, Organization switching, Projects, Tasks, Members, Teams, Invitations, Reports, Platform access-denied page, and Member workspace; and responsive mobile navigation testing at approximately 395 px (`evidence/2026-12-04-a01-manual-accessibility/`). These are learner-reported results and were not independently witnessed; the five supporting screenshots provide visual support only and do not independently prove Windows Narrator announcements; and the checks do not establish complete WCAG conformance. |
 | 9 | Protect pages. | `frontend/src/lib/server-auth.ts`; `frontend/src/app/workspace/page.tsx`, `platform/page.tsx`, `login/page.tsx`, `register/page.tsx` | E2E unauthenticated workspace and denied platform cases | 2026-12-01 manual auth record; E2E log | **COMPLETE** | Server pages check session/platform status and redirect or deny. Frontend checks do not replace backend authorization. |
 | 10 | Enforce business authorization in the backend/service, not only in the frontend. | `backend/src/routes/auth.js`; `middleware/authenticate.js`; `routes/organizations.js`; `routes/platform.js`; `middleware/require-platform-admin.js`; `db/tenant-context.js` | Backend security tests recorded in tracker; frontend E2E is mock-backed | 2026-12-01 live auth flow and recorded local PostgreSQL test results | **PARTIAL** | Implemented supported operations authenticate/authorize in the backend. Live browser evidence covers auth/session behavior, not every role/business operation or comprehensive tenant isolation. |
 | 11 | Validate input and handle errors safely. | `frontend/src/components/auth-form.tsx`; `frontend/src/lib/api.mjs`; `backend/src/routes/auth.js` | `frontend/test/auth-api.test.mjs`; validation/error E2E cases | Frontend unit/E2E logs | **COMPLETE** | Client validation is for usability; sensitive validation remains server-side. Error mapping avoids exposing internal details. |
-| 12 | Test a successful path. | `frontend/test/auth-api.test.mjs`; `frontend/e2e/auth.spec.ts` | Successful register/login tests | 20 frontend unit and 53 E2E cases passed | **COMPLETE** | Automated E2E success uses the local mock API; live registration/login was separately manually verified 2026-12-01. |
+| 12 | Test a successful path. | `frontend/test/auth-api.test.mjs`; `frontend/e2e/auth.spec.ts` | Successful register/login tests | 22 frontend unit and 53 E2E cases passed; see the original run and follow-up note in the unit-test evidence | **COMPLETE** | Automated E2E success uses the local mock API; live registration/login was separately manually verified 2026-12-01. |
 | 13 | Test invalid input. | `frontend/test/auth-api.test.mjs`; `frontend/e2e/auth.spec.ts` | Required-field, invalid-email/password, announcement/focus cases | Dated frontend test logs | **COMPLETE** | Mock-backed UI/API tests cover invalid input. |
 | 14 | Test authorization and boundary cases. | `frontend/test/workspace.test.mjs`; `frontend/e2e/auth.spec.ts`; backend auth/platform/organization routes | Role/nav, denied platform, no-tenant-data tests; backend tests listed in tracker | E2E screenshots and historical local database test evidence | **PARTIAL** | UI boundary cases use mocks. They do not establish live browser authorization or full tenant isolation. |
 | 15 | Test at least one failure path. | `frontend/test/auth-api.test.mjs`; `frontend/e2e/auth.spec.ts` | API rejection, network/no-response logout, retry and error-state cases | Dated test logs | **COMPLETE** | Failure tests do not claim the server revoked a session when confirmation is absent. |
 | 16 | Provide assessment-specific documentation. | `frontend/README.md`; `docs/ASSESSMENT_TRACKER.md`; this crosswalk | Documentation inspection | A01 evidence README and dated test records | **COMPLETE** | This crosswalk records the source/test/evidence map and limitations. |
 | 17 | Document demonstrable setup and usage. | `frontend/README.md` | E2E runner and app route tests | README walkthrough plus passing local E2E run | **COMPLETE** | Demonstration uses local mock API; live backend setup is distinguished. |
 | 18 | Provide test evidence. | `frontend/test/`; `frontend/e2e/auth.spec.ts`; `docs/assessment-01/evidence/2026-12-02-a01-final-review/` | Unit, E2E, type, lint, build | Logs and 29 screenshots | **COMPLETE** | Failed preliminary attempts remain separately named and are not counted as passes. |
-| 19 | Provide meaningful GitHub submission history. | Current repository working tree | Not applicable | Current working tree contains extensive modified and untracked work | **MISSING** | A01 changes remain uncommitted. Create a meaningful commit only after review and authorization. |
+| 19 | Provide meaningful GitHub submission history. | Local Git history | Not applicable | `a7a98fb041c608b9ddef85aca5022fdfc8590f25` (dependency baseline); `d38c9686488aadb614d4f7641e15b536a20fca10` (A01 frontend) | **PARTIAL** | Both commits exist in local history. Remote publication was not checked; the final documentation corrections in this working tree are not part of those commits. |
 
 ## C. Acceptance criteria
 
@@ -51,15 +51,15 @@ The 19 rows below enumerate the A01 implementation requirements from the supplie
 |---|---|---|---|---|
 | The application has a runnable demonstration. | `frontend/README.md`; `frontend/package.json`; `frontend/e2e/run-e2e.mjs`; `mock-api-server.mjs` | 53-case local E2E run and walkthrough | **COMPLETE** | Runnable mock-backed demo is available; it must not be described as live backend verification. |
 | Required behavior is enforced by backend/service checks. | Backend auth/session, organization discovery, platform-status and middleware files above | Manual live auth flow; PostgreSQL security results recorded in tracker | **PARTIAL** | Existing A01 auth and access checks are backend-backed. Live browser testing did not cover cross-tenant business operations or comprehensive tenant isolation. |
-| Relevant automated tests pass. | `frontend/package.json`; `frontend/test/`; `frontend/e2e/auth.spec.ts` | 20 unit, 53 E2E; TypeScript, ESLint, build logs | **COMPLETE** | Exact runtime and mock/live scope are recorded below. |
+| Relevant automated tests pass. | `frontend/package.json`; `frontend/test/`; `frontend/e2e/auth.spec.ts` | 22 unit, 53 E2E; TypeScript, ESLint, build logs | **COMPLETE** | Exact runtime and mock/live scope are recorded below. The 22-test follow-up is recorded in the unit-test evidence; no rerun was performed for this documentation update. |
 | Errors are handled safely. | `frontend/src/lib/api.mjs`; `auth-form.tsx`; `backend/src/routes/auth.js` | Safe error tests and source inspection | **COMPLETE** | UI maps backend/network errors to safe user messages. |
-| Learner can explain and modify the design. | `frontend/README.md`; `docs/PROJECT_STRUCTURE.md`; source modules | Repository documentation and source | **UNVERIFIED** | A person’s ability cannot be established by source inspection; demonstrate during assessment. |
+| Learner can explain and modify the design. | `frontend/README.md`; `docs/PROJECT_STRUCTURE.md`; `docs/assessment-01/A01_DEMONSTRATION_GUIDE.md`; source modules | Repository documentation and source | **UNVERIFIED** | The guide prepares a demonstration, but a person’s ability cannot be established from documentation; demonstrate during assessment. |
 
 ## D. Required evidence and deliverables
 
 | Official evidence/deliverable | References | Status | Explanation / remaining action |
 |---|---|---|---|
-| Committed source with meaningful history. | Repository working tree | **MISSING** | No A01 commit was created. Review/commit remains pending; this task did not stage or commit. |
+| Committed source with meaningful history. | Local Git history | **PARTIAL** | The dependency baseline and A01 frontend commits exist locally (hashes listed in item 19). Remote publication was not checked, and these final documentation corrections remain uncommitted. |
 | Assessment README. | `frontend/README.md`; `docs/assessment-01/A01_OFFICIAL_CROSSWALK.md` | **COMPLETE** | Setup, architecture, auth flow, test commands, role model and limitations are documented. |
 | Test files and captured test results. | `frontend/test/`, `frontend/e2e/auth.spec.ts`, dated evidence logs | **COMPLETE** | Passing and failed runs are distinguished. |
 | Demonstration evidence such as screenshots, recording, logs, or a live URL. | `docs/assessment-01/evidence/2026-12-02-a01-final-review/run-2026-12-02T06-19-48-683Z-34340/`; logs; tracker’s live-auth record | **COMPLETE** | 29 screenshots and logs exist. Screenshots are mock-backed and show development UI; live auth evidence is separately identified as manual evidence. |
@@ -73,19 +73,19 @@ The backend-enforced behavior evidenced for A01 is limited to supported operatio
 ## Evidence and verification limits
 
 - Dated manifest/notes: `docs/assessment-01/evidence/2026-12-02-a01-final-review/README.md`.
-- Current recorded checks: 20 frontend unit tests; 53 Playwright E2E tests (exit 0); TypeScript, ESLint, and production build passed.
+- Current recorded checks: 22 frontend unit tests; 53 Playwright E2E tests (exit 0); TypeScript, ESLint, and production build passed. The canonical captured unit-test log contains the earlier 20-test run and a separately labeled follow-up note for the later 22-test run.
 - Runtime: Node.js 20.18.0 / npm 10.8.2. Node 22.23.5 / npm 10.9.9 was not used; do not claim it was.
 - E2E used a local mock API and Next.js development server; screenshots contain mock data and development UI. No live backend or database was contacted by that run.
 - Manual browser authentication was recorded on 2026-12-01 against local `worksphere_local_test`: registration/session, logout, login, authenticated and unauthenticated `/api/v1/auth/me`, and logged-out `/workspace` redirect. This does not verify organization creation, invitations, membership management, project/task behavior, or general tenant isolation.
 - Accessibility checks on 2026-12-01 are historical spot checks. Separately, the learner reported limited manual passes on 2026-12-02; these were not independently observed and no screenshots or recordings were supplied. The Codex-run Chrome attempt on 2026-12-02 remains a separate event: it did not reach the app and returned `ERR_CONNECTION_TIMED_OUT`. The reported results do not cover every role or route and do not establish full WCAG conformance.
-- No A01 commit has been created.
+- The A01 dependency baseline and frontend implementation commits exist in local history: `a7a98fb041c608b9ddef85aca5022fdfc8590f25` and `d38c9686488aadb614d4f7641e15b536a20fca10`. Remote publication was not checked. Documentation corrections made after those commits remain uncommitted.
 
 ## Remaining acceptance actions
 
 1. Repeat checks under Node 22.23.5/npm 10.9.9 if that runtime is required for submission.
-2. Complete and capture manual checks for the remaining role workspaces and organization-switching accessibility. The learner-reported passes cover only the listed pages/checks; the separate Codex Chrome attempt timed out before rendering. Do not claim full WCAG conformance without a complete audit.
+2. The learner confirms completion of the previously outstanding Organization Admin, Project Manager, Member, Platform Administrator, and organization-switching manual checks. Supporting manual evidence was not located; do not infer individual PASS results from mock-backed screenshots. Do not claim full WCAG conformance without a complete audit.
 3. Demonstrate and explain the architecture and backend-authoritative authorization.
-4. Review the A01 changes and create the meaningful commit when authorized, preserving unrelated work.
+4. If GitHub publication is required, verify the two existing commits are present on the submission remote; do not treat local history as proof of a push.
 
 ## Manual accessibility attempt — 2026-12-02
 
@@ -114,7 +114,7 @@ No accessibility defect was confirmed from this attempt, and no source correctio
 
 ### User-reported manual accessibility results — 2026-12-02
 
-The learner separately reported the following manual results. They were not independently observed by the reviewer, and no screenshot or recording was supplied for these checks. They apply only to the stated scope; unreported roles and organization switching remain unverified.
+The learner separately reported the following manual results. They were not independently observed by the reviewer, and no screenshot or recording was supplied for these checks. They apply only to the stated scope. The earlier Chrome timeout remains a separate historical attempt and does not override these later learner confirmations.
 
 | Screen/check | Method | Result | Scope/evidence limitation |
 |---|---|---|---|
@@ -126,6 +126,65 @@ The learner separately reported the following manual results. They were not inde
 | 200% zoom and reflow | User-performed manual check | **PASS** | Page/check scope not fully specified; no screenshot or recording supplied |
 | Contrast | User-performed manual check | **PASS** | Pages, sample pairs, and method not specified; no screenshot or recording supplied |
 
-Organization Admin, Project Manager, Member, and Platform Administrator manual checks remain unreported. Organization-switching accessibility remains unverified. These spot checks are not a complete WCAG conformance assessment.
+### Reconciliation of the remaining manual areas
 
-**Verdict: A01 is not yet complete for submission.** The Git history/commit deliverable is missing; current-build manual accessibility and learner-explanation evidence remain outstanding.
+The learner confirms that manual accessibility checks were completed for the five areas below. No manual checklist, notes, screenshots, or recording for these checks was located. Existing role and organization-switch screenshots are from the mock-backed Playwright evidence runs; they document rendered presentation, not the learner's keyboard, focus, screen-reader, zoom/reflow, or contrast checks. Therefore the status is recorded as **Learner-confirmed, evidence not located** and no per-criterion PASS is inferred.
+
+| Area | Existing evidence located | Reconciliation status | Evidence limitation |
+|---|---|---|---|
+| Organization Admin workspace | Mock-backed E2E screenshots: `evidence/2026-12-02-a01-final-review/run-2026-12-02T06-19-48-683Z-34340/workspace-admin-{mobile,tablet,desktop}.png`; additional screenshots in `evidence/2026-12-02-final-gap-closure/` | **Learner-confirmed, evidence not located** | Screenshots show mock UI only; no manual-check record found |
+| Project Manager workspace | Mock-backed E2E screenshots: `evidence/2026-12-02-a01-final-review/run-2026-12-02T06-19-48-683Z-34340/workspace-manager-{mobile,tablet,desktop}.png`; additional screenshots in `evidence/2026-12-02-final-gap-closure/` | **Learner-confirmed, evidence not located** | Screenshots show mock UI only; no manual-check record found |
+| Member workspace | Mock-backed E2E screenshots: `evidence/2026-12-02-a01-final-review/run-2026-12-02T06-19-48-683Z-34340/workspace-member-{mobile,tablet,desktop}.png`; additional screenshots in `evidence/2026-12-02-final-gap-closure/` | **Learner-confirmed, evidence not located** | Screenshots show mock UI only; no manual-check record found |
+| Platform Administrator workspace | Mock-backed E2E screenshots: `evidence/2026-12-02-a01-final-review/run-2026-12-02T06-19-48-683Z-34340/workspace-platform_admin-{mobile,tablet,desktop}.png`; additional screenshots in `evidence/2026-12-02-final-gap-closure/` | **Learner-confirmed, evidence not located** | Screenshots show mock UI only; no manual-check record found |
+| Organization switching/navigation | Mock-backed E2E screenshots: `evidence/2026-12-02-a01-final-review/run-2026-12-02T06-19-48-683Z-34340/organization-switch-{mobile,tablet,desktop}.png`; additional screenshots in `evidence/2026-12-02-final-gap-closure/` | **Learner-confirmed, evidence not located** | Screenshots show mock GET-form behavior only; no manual-check record found |
+
+These checks are learner-confirmed but not independently evidenced. Their individual outcomes for keyboard-only use, focus, focus order, accessible names/landmarks, screen-reader behavior, responsive layout/200% zoom, and contrast were not supplied. These spot checks are not a complete WCAG conformance assessment.
+
+## User-reported manual accessibility results — 2026-12-04
+
+The learner reports performing manual checks in Google Chrome using Windows Narrator. Results were not independently witnessed.
+
+Screen-reader and keyboard checks were reported passed across:
+
+- Homepage
+- Login
+- Registration
+- Owner workspace
+- Member workspace
+- Organization switching
+- Workspace modules
+- Platform access-denied page
+
+200% browser zoom checks were reported passed for:
+
+- Homepage
+- Login
+- Registration
+- Owner workspace
+- Organization switching
+- Projects
+- Tasks
+- Members
+- Teams
+- Invitations
+- Reports
+- Platform access-denied page
+- Member workspace
+
+Responsive mobile navigation was checked at approximately 395 px.
+
+Evidence directory: `evidence/2026-12-04-a01-manual-accessibility/`
+
+Supporting screenshots:
+
+- `screenreader-login-errors.png`
+- `screenreader-mobile-nav-expanded.png`
+- `zoom200-auth-forms.png`
+- `zoom200-owner-tasks.png`
+- `zoom200-organization-switch.png`
+
+The complete user-reported results are recorded in `manual-accessibility-results.txt`.
+
+The screenshots are supporting visual evidence only. They do not independently prove that Windows Narrator announced content or state changes. These reported checks do not constitute a complete WCAG audit or independently verified accessibility conformance.
+
+**Verdict: A01 remains PARTIAL (not yet complete for submission).** Local A01 commits exist, and the learner supplied a dated December 4 record of keyboard, Windows Narrator, 200% zoom, and responsive navigation checks supported by five screenshots in `evidence/2026-12-04-a01-manual-accessibility/`. However, the results are user-reported and were not independently witnessed, the screenshots do not prove screen-reader announcements or complete WCAG conformance, the learner must still demonstrate and explain the design, and remote publication has not been verified.

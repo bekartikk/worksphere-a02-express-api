@@ -36,8 +36,19 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_auth_members AS membership
-    WHERE membership.member IN (runtime_role.oid, auth_role.oid, migrator_role.oid)
-       OR membership.roleid IN (runtime_role.oid, auth_role.oid, migrator_role.oid)
+    WHERE (
+      membership.member IN (runtime_role.oid, auth_role.oid, migrator_role.oid)
+      OR membership.roleid IN (runtime_role.oid, auth_role.oid, migrator_role.oid)
+    )
+    AND NOT COALESCE(
+      membership.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'neondb_owner')
+      AND membership.grantor = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'cloud_admin')
+      AND membership.admin_option
+      AND NOT membership.inherit_option
+      AND NOT membership.set_option
+      AND membership.roleid IN (runtime_role.oid, auth_role.oid, migrator_role.oid),
+      false
+    )
   ) THEN
     RAISE EXCEPTION 'WorkSphere application, auth, and migration roles must not have role memberships';
   END IF;

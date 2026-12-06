@@ -47,7 +47,8 @@ Boundary fallbacks:
 | `MobileWorkspaceNavigation` | `src/components/workspaces/mobile-workspace-navigation.tsx` | Client Component (`"use client"`) | Responsive drawer toggle managing `aria-expanded` and visibility on small viewports |
 | `WorkspaceHome` | `src/components/workspace-home.tsx` | Server-compatible | Pure presentation dispatcher rendering role workspace or no-membership account view |
 | `WorkspaceShell` | `src/components/workspaces/workspace-shell.tsx` | Server-compatible | Shared layout shell; uses standard GET `<form>` for org switching without client JS |
-| Role workspaces | `src/components/workspaces/*-workspace.tsx` | Server-compatible | Role-specific summary cards and placeholder notices rendered from props |
+| Role overview cards | `src/components/workspaces/*-workspace.tsx` | Server-compatible | Role-specific summary cards and unimplemented-setting notices rendered from props |
+| Interactive workspace views | `src/components/workspaces/{projects,tasks,members-teams,invitations,reports}-workspace.tsx`, `accept-invitation-card.tsx` | Client Components (`"use client"`) | Interactive project/task CRUD, member/team management, invitation lifecycle, token acceptance, and analytics state; loaded via `src/lib/workspace-page-data.ts` |
 
 ### Role navigation matrix
 
@@ -261,7 +262,7 @@ The mock API (`frontend/e2e/mock-api-server.mjs`) provides pre-configured test a
 
 The automated browser suite checks semantic landmarks, labelled fields, validation announcements and focus, keyboard-operable navigation, focus outlines, role navigation, organization selection, and layout fit at mobile (375px), tablet (768px), and desktop (1440px) widths. These checks do not establish full WCAG conformance. Manual screen-reader and 200% zoom/reflow evidence remains pending.
 
-The 2026-12-02 verification run used Node.js 20.18.0 and npm 10.8.2 in the available isolated Windows process. The recommended Node.js 22.23.5 / npm 10.9.9 baseline was not available there; rerun the commands above under that baseline if the assessor requires it.
+The 2026-12-02 verification run used Node.js 20.18.0 and npm 10.8.2 in the available isolated Windows process; a subsequent 2026-12-04 verification pass recorded `22/22` unit tests, `54/54` mock-backed Playwright E2E passes, lint, build, DOM accessibility metrics, and `14` mock-backed screenshots under Node.js `v22.23.5` / npm `10.9.9` (see [`../docs/assessment-01/evidence/2026-12-04-a01-remaining-evidence/README.md`](../docs/assessment-01/evidence/2026-12-04-a01-remaining-evidence/README.md)). Manual screen-reader and 200% zoom/reflow verification remain pending.
 
 ## Known backend & verification limitations
 

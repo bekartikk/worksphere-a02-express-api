@@ -1,0 +1,189 @@
+{
+  "info": {
+    "_postman_id": "2c8d3f22-7c90-4a8e-a4f1-000000000001",
+    "name": "WorkSphere SaaS API v1",
+    "description": "Tenant-isolated REST, SSE, Analytics proxy, and Webhook endpoints for WorkSphere.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health & Root",
+      "item": [
+        { "name": "API Metadata", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1" } },
+        { "name": "Health Check", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/health" } },
+        { "name": "Readiness Probe", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/health/ready" } }
+      ]
+    },
+    {
+      "name": "Authentication Gateway",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{frontendOrigin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"fullName\":\"Demo User\",\"email\":\"demo@example.com\",\"password\":\"ReplaceWithTestPassword123!\"}" },
+            "url": "{{baseUrl}}/api/v1/auth/register"
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{frontendOrigin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\"email\":\"demo@example.com\",\"password\":\"ReplaceWithTestPassword123!\"}" },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        { "name": "Current User", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/auth/me" } },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{frontendOrigin}}" }],
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Organizations, Projects & Tasks",
+      "item": [
+        { "name": "List Organizations", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/organizations" } },
+        { "name": "Create Organization", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{frontendOrigin}}" }], "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{organizationName}}\",\n  \"slug\": \"{{organizationSlug}}\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/v1/organizations" }, "description": "Authenticated session required; creator becomes owner. Define organizationName and a unique organizationSlug in the selected local Postman environment." },
+        { "name": "List Organization Members", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members" }, "description": "Owner, admin, or manager only; restricted roster omits email addresses. Optional limit is 1–100; offset is 0–100000." },
+        { "name": "Update Organization Member Role", "request": { "method": "PATCH", "header": [{ "key": "Content-Type", "value": "application/json" }, { "key": "Origin", "value": "{{frontendOrigin}}" }], "body": { "mode": "raw", "raw": "{\n  \"role\": \"manager\"\n}", "options": { "raw": { "language": "json" } } }, "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members/{{userId}}" }, "description": "Owner may assign any organization role; admin may assign manager/member only. Define userId in the selected local Postman environment." },
+        { "name": "Remove Organization Member", "request": { "method": "DELETE", "header": [{ "key": "Origin", "value": "{{frontendOrigin}}" }], "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/members/{{userId}}" }, "description": "A member may leave their own organization. Owners/admins may remove others; last-owner removal is rejected." },
+        { "name": "List Projects", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/projects" } },
+        { "name": "List Tasks", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/projects/{{projectId}}/tasks" } },
+        { "name": "Get Task", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/tasks/{{taskId}}" } }
+      ]
+    },
+    {
+      "name": "Attachments - private and scanner-gated",
+      "description": "Authenticated organization-scoped routes. The default application has no malware scanner, so uploads fail closed with 503 SCANNER_UNAVAILABLE until a real scanner is configured. Production storage may also be unavailable. These requests do not prove live upload/download operation. Replace the sample attachment UUID in metadata/download/delete URLs with an ID returned by a successful upload.",
+      "item": [
+        {
+          "name": "List Project Attachments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/projects/{{projectId}}/attachments?limit=25&offset=0"
+          }
+        },
+        {
+          "name": "List Task Attachments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/tasks/{{taskId}}/attachments?limit=25&offset=0"
+          }
+        },
+        {
+          "name": "Upload Project Attachment - scanner/storage required",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{frontendOrigin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/octet-stream"
+              },
+              {
+                "key": "X-Attachment-Filename",
+                "value": "sample.pdf"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/projects/{{projectId}}/attachments"
+          },
+          "description": "Select a local test file in Postman. Server checks file signature and 25 MiB cap; default scanner state returns 503."
+        },
+        {
+          "name": "Upload Task Attachment - scanner/storage required",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{frontendOrigin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/octet-stream"
+              },
+              {
+                "key": "X-Attachment-Filename",
+                "value": "sample.pdf"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/tasks/{{taskId}}/attachments"
+          },
+          "description": "Select a local test file in Postman. Server checks file signature and 25 MiB cap; default scanner state returns 503."
+        },
+        {
+          "name": "Get Attachment Metadata",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/attachments/00000000-0000-4000-8000-000000000004"
+          }
+        },
+        {
+          "name": "Download Attachment Content",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/attachments/00000000-0000-4000-8000-000000000004/content"
+          }
+        },
+        {
+          "name": "Soft-delete Attachment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{frontendOrigin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/attachments/00000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analytics, SSE & Integrations",
+      "item": [
+        { "name": "Analytics Overview", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/analytics/overview" } },
+        { "name": "Analytics Projects", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/analytics/projects" } },
+        { "name": "Realtime SSE Stream", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/events/stream" } },
+        { "name": "List Integrations", "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/organizations/{{organizationId}}/integrations" } }
+      ]
+    }
+  ]
+}

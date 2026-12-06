@@ -147,6 +147,28 @@ export interface InvitationRecord {
   revokedByUserId: string | null;
 }
 
+export type AttachmentState = "pending" | "available" | "failed" | "rejected" | "deleted";
+
+export interface AttachmentRecord {
+  id: string;
+  organizationId: string;
+  projectId: string;
+  taskId: string | null;
+  uploadedByUserId: string;
+  filename: string;
+  mediaType: "application/pdf" | "image/png" | "image/jpeg" | "image/webp" | null;
+  byteSize: number | null;
+  state: AttachmentState;
+  createdAt: string;
+  updatedAt: string;
+  scanCompletedAt: string | null;
+  storageDeletedAt: string | null;
+}
+
+export type AttachmentUploadTarget =
+  | { projectId: string; taskId?: never }
+  | { taskId: string; projectId?: never };
+
 export interface AnalyticsOverviewPayload {
   organization_id: string;
   as_of_date: string;
@@ -172,7 +194,12 @@ export function logout(): Promise<void>;
 export function getCurrentUser(): Promise<
   { status: "authenticated"; user: SafeUser } | { status: "unauthenticated" }
 >;
+export function refreshSession(): Promise<{ user: SafeUser }>;
+export function restoreCurrentUser(): Promise<
+  { status: "authenticated"; user: SafeUser } | { status: "unauthenticated" }
+>;
 export function discoverOrganizations(): Promise<OrganizationSummary[]>;
+export function createOrganization(input: { name: string; slug: string }): Promise<OrganizationSummary>;
 export function listProjects(organizationId: string, options?: { limit?: number }): Promise<ProjectRecord[]>;
 export function getProject(organizationId: string, projectId: string): Promise<ProjectRecord>;
 export function createProject(organizationId: string, input: { name: string; description?: string | null }): Promise<ProjectRecord>;
@@ -187,6 +214,8 @@ export function listTaskComments(organizationId: string, taskId: string, options
 export function addTaskComment(organizationId: string, taskId: string, body: string): Promise<TaskCommentRecord>;
 export function listTaskActivity(organizationId: string, taskId: string, options?: { limit?: number; cursor?: string }): Promise<{ activity: TaskActivityRecord[]; nextCursor: string | null }>;
 export function listOrganizationMembers(organizationId: string, options?: { limit?: number; offset?: number }): Promise<{ members: OrganizationMemberRecord[]; nextOffset: number | null }>;
+export function updateOrganizationMemberRole(organizationId: string, userId: string, role: OrganizationRole): Promise<{ id: string; role: OrganizationRole; joinedAt: string }>;
+export function removeOrganizationMember(organizationId: string, userId: string): Promise<void>;
 export function listTeams(organizationId: string, options?: { limit?: number; offset?: number }): Promise<{ teams: TeamRecord[]; nextOffset: number | null }>;
 export function createTeam(organizationId: string, input: { name: string; description?: string | null }): Promise<TeamRecord>;
 export function updateTeam(organizationId: string, teamId: string, input: { name?: string; description?: string | null }): Promise<TeamRecord>;
@@ -199,3 +228,10 @@ export function createInvitation(organizationId: string, input: { email: string;
 export function revokeInvitation(organizationId: string, invitationId: string): Promise<InvitationRecord>;
 export function acceptInvitation(token: string): Promise<{ organizationId: string; role: OrganizationRole; joinedAt: string }>;
 export function getAnalyticsOverview(organizationId: string, query?: { start_date?: string; end_date?: string; as_of_date?: string }): Promise<AnalyticsOverviewPayload>;
+
+export function validateAttachmentFile(file: Pick<File, "name" | "size">): string | null;
+export function listProjectAttachments(organizationId: string, projectId: string, options?: { limit?: number; offset?: number }): Promise<{ attachments: AttachmentRecord[]; nextOffset: number | null }>;
+export function listTaskAttachments(organizationId: string, taskId: string, options?: { limit?: number; offset?: number }): Promise<{ attachments: AttachmentRecord[]; nextOffset: number | null }>;
+export function getAttachmentMetadata(organizationId: string, attachmentId: string): Promise<AttachmentRecord>;
+export function uploadAttachment(organizationId: string, target: AttachmentUploadTarget, file: Blob, filename: string, idempotencyKey: string): Promise<{ attachment: AttachmentRecord; replayed: boolean }>;
+export function downloadAttachment(organizationId: string, attachmentId: string): Promise<{ blob: Blob }>;

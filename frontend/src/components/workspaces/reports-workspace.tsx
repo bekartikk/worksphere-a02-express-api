@@ -58,10 +58,10 @@ export function ReportsWorkspace({
         <div className="notice" role="status">Analytics reports are available only to Owner, Admin, and Project Manager roles.</div>
       ) : loading ? (
         <div className="notice" role="status">Loading analytics overview…</div>
-      ) : unavailableMessage || !report ? (
-        <div className="notice" role="status">
-          {unavailableMessage ?? "Analytics service is not currently running in this environment."} No fabricated metrics are displayed.
-        </div>
+      ) : unavailableMessage ? (
+        <div className="notice" role="status">{unavailableMessage}</div>
+      ) : !report ? (
+        <div className="notice" role="status">Analytics data is currently unavailable.</div>
       ) : (
         <>
           <dl className="workspace-summary-grid" aria-label="Organization analytics summary">

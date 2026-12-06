@@ -14,6 +14,8 @@ import {
   type OrganizationSummary,
   type ProjectRecord
 } from "@/lib/api.mjs";
+import { AttachmentList } from "@/components/workspaces/attachment-list";
+import { AttachmentUpload } from "@/components/workspaces/attachment-upload";
 
 export function ProjectsWorkspace({
   organization
@@ -44,6 +46,7 @@ export function ProjectsWorkspace({
   const [milestoneDueDate, setMilestoneDueDate] = useState("");
   const [milestoneError, setMilestoneError] = useState<string | null>(null);
   const [creatingMilestone, setCreatingMilestone] = useState(false);
+  const [attachmentRefreshToken, setAttachmentRefreshToken] = useState(0);
 
   const refreshProjects = useCallback(async (preferredId?: string) => {
     setLoading(true);
@@ -388,6 +391,22 @@ export function ProjectsWorkspace({
                     </form>
                   )}
                 </div>
+
+                <AttachmentList
+                  organizationId={organization.id}
+                  projectId={selectedProject.id}
+                  refreshToken={attachmentRefreshToken}
+                />
+                {canManage && selectedProject.status === "active" && (
+                  <AttachmentUpload
+                    organizationId={organization.id}
+                    projectId={selectedProject.id}
+                    onUploadComplete={() => setAttachmentRefreshToken((current) => current + 1)}
+                  />
+                )}
+                {canManage && selectedProject.status === "archived" && (
+                  <p className="muted" role="status">Uploads are unavailable while this project is archived.</p>
+                )}
               </>
             )}
           </section>

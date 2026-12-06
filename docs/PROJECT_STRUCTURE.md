@@ -4,10 +4,10 @@ WorkSphere is a multi-tenant SaaS platform for organizations to plan projects, a
 
 ## Monorepo layout
 
-- `frontend/` — Next.js, React, TypeScript, and Tailwind CSS application.
+- `frontend/` — Next.js, React, and TypeScript application using CSS custom properties.
 - `backend/` — Node.js and Express REST API.
-- `analytics-service/` — Python and FastAPI analytics service.
-- `workers/` — Redis/BullMQ background jobs and workflow processors.
+- `analytics-service/` — Python processing package and FastAPI analytics service.
+- `workers/` — background job engine and worker contracts (`workers/`).
 - `database/` — PostgreSQL schema, migrations, and seed data.
 - `tests/` — cross-service integration, end-to-end, security, and performance tests.
 - `docs/` — architecture, database, assessment evidence, and incident reports.
@@ -35,4 +35,4 @@ WorkSphere is a multi-tenant SaaS platform for organizations to plan projects, a
 6. Analytics, audit events, and reporting.
 7. Automated testing, documentation, CI, and deployment.
 
-See [the assessment tracker](./docs/ASSESSMENT_TRACKER.md) for the 15 project assessment areas.
+See [the assessment tracker](./ASSESSMENT_TRACKER.md) for the 15 project assessment areas.

@@ -20,6 +20,8 @@ import {
   type TaskRecord,
   type TaskStatus
 } from "@/lib/api.mjs";
+import { AttachmentUpload } from "@/components/workspaces/attachment-upload";
+import { AttachmentList } from "@/components/workspaces/attachment-list";
 
 const STATUS_OPTIONS: TaskStatus[] = ["todo", "in_progress", "blocked", "done"];
 const PRIORITY_OPTIONS: TaskPriority[] = ["low", "normal", "high", "urgent"];
@@ -51,6 +53,8 @@ export function TasksWorkspace({
   const [newDueDate, setNewDueDate] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+
+  const [attachmentRefreshToken, setAttachmentRefreshToken] = useState(0);
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [taskMessage, setTaskMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
@@ -305,7 +309,7 @@ export function TasksWorkspace({
               </div>
               <div className="form-field">
                 <label htmlFor="task-status-select">Status</label>
-                <select id="task-status-select" value={newStatus} onChange={(event) => setNewStatus(event.target.value as TaskStatus)}>
+                <select id="task-status-select" value={newStatus} onChange={(event) => setNewStatus(event.target.value as TaskStatus)} aria-invalid={createError ? "true" : "false"}>
                   {STATUS_OPTIONS.map((option) => (
                     <option key={option} value={option}>{option}</option>
                   ))}
@@ -313,7 +317,7 @@ export function TasksWorkspace({
               </div>
               <div className="form-field">
                 <label htmlFor="task-priority-select">Priority</label>
-                <select id="task-priority-select" value={newPriority} onChange={(event) => setNewPriority(event.target.value as TaskPriority)}>
+                <select id="task-priority-select" value={newPriority} onChange={(event) => setNewPriority(event.target.value as TaskPriority)} aria-invalid={createError ? "true" : "false"}>
                   {PRIORITY_OPTIONS.map((option) => (
                     <option key={option} value={option}>{option}</option>
                   ))}
@@ -509,6 +513,22 @@ export function TasksWorkspace({
                     </button>
                   )}
                 </div>
+                <AttachmentList
+                  organizationId={organization.id}
+                  taskId={selectedTask.id}
+                  refreshToken={attachmentRefreshToken}
+                />
+                {(canManage || selectedTask.assigneeUserId === currentUserId) ? (
+                  <AttachmentUpload
+                    organizationId={organization.id}
+                    taskId={selectedTask.id}
+                    onUploadComplete={() => setAttachmentRefreshToken((current) => current + 1)}
+                  />
+                ) : (
+                  <p className="muted" role="status">
+                    Task attachments can be added by organization managers or the assigned member.
+                  </p>
+                )}
               </>
             )}
           </section>

@@ -1,0 +1,172 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-worksphere}
+      POSTGRES_USER: ${POSTGRES_USER:-worksphere_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in scoped environment}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-worksphere_migrator} -d $${POSTGRES_DB:-worksphere}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend_internal
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in scoped environment}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$${REDIS_PASSWORD} redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend_internal
+
+  auth:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/backend.Dockerfile
+    command: ["node", "src/launch-service.js", "auth"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      AUTH_API_PORT: "4100"
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set exact allowed origin list}
+      WORKSPHERE_AUTH_DATABASE_URL: ${WORKSPHERE_AUTH_DATABASE_URL:?Set least-privilege worksphere_authn connection URI}
+      WORKSPHERE_AUTH_TICKET_KEY: ${WORKSPHERE_AUTH_TICKET_KEY:?Set 32-byte base64url auth ticket key}
+      WORKSPHERE_AUTH_TICKET_KEY_ID: ${WORKSPHERE_AUTH_TICKET_KEY_ID:?Set auth ticket key id}
+      WORKSPHERE_AUTH_ENVIRONMENT_ID: ${WORKSPHERE_AUTH_ENVIRONMENT_ID:?Set unique environment id}
+      WORKSPHERE_AUTH_EXPECTED_DATABASE: ${WORKSPHERE_AUTH_EXPECTED_DATABASE:-worksphere}
+      WORKSPHERE_AUTH_TICKET_AUDIENCE: ${WORKSPHERE_AUTH_TICKET_AUDIENCE:?Set exact worksphere:env:db audience}
+      WORKSPHERE_AUTH_BIND_ADDRESS: ${WORKSPHERE_AUTH_BIND_ADDRESS:?Set private container bind IP}
+      WORKSPHERE_AUTH_TRUSTED_GATEWAY_ADDRESSES: ${WORKSPHERE_AUTH_TRUSTED_GATEWAY_ADDRESSES:?Set exact private backend gateway IPs}
+      WORKSPHERE_AUTH_REFRESH_TOKENS: ${WORKSPHERE_AUTH_REFRESH_TOKENS:-0}
+    healthcheck:
+      test: ["CMD", "node", "-e", "const net=require('node:net');const s=net.connect(4100, process.env.WORKSPHERE_AUTH_BIND_ADDRESS || '127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend_internal
+
+  analytics:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/analytics.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      WORKSPHERE_ENV: ${WORKSPHERE_ENV:-production}
+      WORKSPHERE_ANALYTICS_HOST: "0.0.0.0"
+      WORKSPHERE_ANALYTICS_PORT: "8000"
+      WORKSPHERE_ANALYTICS_ISSUER: worksphere-business-api
+      WORKSPHERE_ANALYTICS_AUDIENCE: worksphere-analytics-service
+      WORKSPHERE_ANALYTICS_HMAC_KEY_ID: ${ANALYTICS_SERVICE_HMAC_KEY_ID:?Set analytics HMAC key id}
+      WORKSPHERE_ANALYTICS_HMAC_KEY: ${ANALYTICS_SERVICE_HMAC_KEY:?Set 32-byte base64url analytics HMAC key}
+      WORKSPHERE_ANALYTICS_REDIS_URL: ${WORKSPHERE_ANALYTICS_REDIS_URL:?Set Redis URL}
+      WORKSPHERE_ANALYTICS_DATABASE_URL: ${WORKSPHERE_ANALYTICS_DATABASE_URL:?Set read-only PostgreSQL URL}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - backend_internal
+
+  backend:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/backend.Dockerfile
+    command: ["node", "src/launch-service.js", "business"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+      analytics:
+        condition: service_started
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      API_PORT: "4000"
+      DATABASE_URL: ${DATABASE_URL:?Set least-privilege worksphere_app connection URI}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set exact allowed origin list}
+      AUTH_SERVICE_ORIGIN: ${AUTH_SERVICE_ORIGIN:?Set isolated auth service HTTPS origin}
+      ANALYTICS_SERVICE_ORIGIN: ${ANALYTICS_SERVICE_ORIGIN:?Set isolated analytics service HTTPS origin}
+      ANALYTICS_SERVICE_HMAC_KEY_ID: ${ANALYTICS_SERVICE_HMAC_KEY_ID:?Set analytics HMAC key id}
+      ANALYTICS_SERVICE_HMAC_KEY: ${ANALYTICS_SERVICE_HMAC_KEY:?Set 32-byte base64url analytics HMAC key}
+      ANALYTICS_SERVICE_TIMEOUT_MS: ${ANALYTICS_SERVICE_TIMEOUT_MS:-5000}
+      WORKSPHERE_TRUSTED_PROXY_ADDRESSES: ${WORKSPHERE_TRUSTED_PROXY_ADDRESSES:?Set exact trusted proxy IP allowlist}
+    ports:
+      - "127.0.0.1:4000:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - edge_net
+      - backend_internal
+
+  frontend:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/frontend.Dockerfile
+      args:
+        NODE_ENV: ${NODE_ENV:-production}
+        WORKSPHERE_API_ORIGIN: ${WORKSPHERE_API_ORIGIN:?Set backend HTTPS origin}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: "3000"
+      WORKSPHERE_API_ORIGIN: ${WORKSPHERE_API_ORIGIN:?Set backend HTTPS origin}
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - edge_net
+
+  workers:
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/workers.Dockerfile
+    profiles: ["workers"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      WORKSPHERE_REDIS_URL: ${WORKSPHERE_REDIS_URL:?Set authenticated worker Redis URL}
+    networks:
+      - backend_internal
+
+networks:
+  edge_net:
+    driver: bridge
+  backend_internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:

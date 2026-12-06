@@ -1,0 +1,7 @@
+# Default WorkSphere ownership boundaries for PR review routing
+* @bekartikk
+/database/ @bekartikk
+/backend/src/auth/ @bekartikk
+/backend/src/auth-service/ @bekartikk
+/backend/src/db/ @bekartikk
+/infrastructure/ @bekartikk

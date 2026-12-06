@@ -73,12 +73,26 @@ BEGIN
 
   IF EXISTS (
     SELECT 1 FROM pg_catalog.pg_auth_members AS membership
-    WHERE membership.member IN (
-      SELECT oid FROM pg_catalog.pg_roles
-      WHERE rolname IN ('worksphere_app', 'worksphere_authn', 'worksphere_migrator')
-    ) OR membership.roleid IN (
-      SELECT oid FROM pg_catalog.pg_roles
-      WHERE rolname IN ('worksphere_app', 'worksphere_authn', 'worksphere_migrator')
+    WHERE (
+      membership.member IN (
+        SELECT oid FROM pg_catalog.pg_roles
+        WHERE rolname IN ('worksphere_app', 'worksphere_authn', 'worksphere_migrator')
+      ) OR membership.roleid IN (
+        SELECT oid FROM pg_catalog.pg_roles
+        WHERE rolname IN ('worksphere_app', 'worksphere_authn', 'worksphere_migrator')
+      )
+    )
+    AND NOT COALESCE(
+      membership.member = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'neondb_owner')
+      AND membership.grantor = (SELECT oid FROM pg_catalog.pg_roles WHERE rolname = 'cloud_admin')
+      AND membership.admin_option
+      AND NOT membership.inherit_option
+      AND NOT membership.set_option
+      AND membership.roleid IN (
+        SELECT oid FROM pg_catalog.pg_roles
+        WHERE rolname IN ('worksphere_app', 'worksphere_authn', 'worksphere_migrator')
+      ),
+      false
     )
   ) THEN
     RAISE EXCEPTION 'Migration 0006 requires isolated WorkSphere roles with no role memberships';

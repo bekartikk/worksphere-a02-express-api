@@ -1,0 +1,14 @@
+{
+  "description": "Non-secret deterministic signing parity fixture for Node.js signAnalyticsServiceContext <-> Python sign_service_context / verify_service_context_token",
+  "key_id": "parity-fixture-key-1",
+  "signing_key_b64url": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "issuer": "worksphere-business-api",
+  "audience": "worksphere-analytics-service",
+  "actor_user_id": "0ef1334e-3afc-446a-bdfb-547631d8d21a",
+  "organization_id": "11111111-1111-4111-8111-111111111111",
+  "role": "manager",
+  "session_token_hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+  "issued_at": 1764800000,
+  "ttl_seconds": 60,
+  "nonce": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}
