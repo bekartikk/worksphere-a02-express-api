@@ -69,7 +69,6 @@ jobs:
       run:
         working-directory: frontend
     env:
-      NODE_ENV: production
       WORKSPHERE_API_ORIGIN: https://api.ci.worksphere.example
     steps:
       - uses: actions/checkout@v4
@@ -82,17 +81,25 @@ jobs:
       - run: npm run lint
       - run: node --test test/*.test.mjs
       - run: npm run build
+        env:
+          NODE_ENV: production
 
   cross-service-contracts:
     name: Cross-Service & Infrastructure Contract Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: npm ci --no-audit --no-fund
+        working-directory: backend
       - run: node --test tests/security/cross-tenant-boundary.test.js tests/unit/a09-docker-config.test.js tests/unit/a10-git-collaboration.test.js tests/unit/a11-ci-workflows.test.js tests/unit/a13-api-docs.test.js tests/unit/a15-architecture-incident-docs.test.js
       - run: git diff --check

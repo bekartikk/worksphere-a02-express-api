@@ -73,6 +73,7 @@ web_modules/
 
 # Local Postman environments and generated submission archives
 postman/*local*environment*.json
+!postman/WorkSphere.local.postman_environment.json
 docs/submission/*-packages/*.zip
 
 # Local inspection and diagnostic artifacts
