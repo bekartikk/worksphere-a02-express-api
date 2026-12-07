@@ -1,76 +1,90 @@
 # WorkSphere Submission Evidence Register
 
-**Evidence snapshot:** 2026-12-07 production walkthrough and repository records available at package preparation time.
+**Evidence snapshot:** 2026-12-07 expanded production walkthrough, based on owner-reported manual checks.
 
 ## Evidence levels
 
 | Level | Meaning |
 |---|---|
-| Source inspected | Relevant implementation exists in repository; runtime behavior is not established |
-| Automated test passed | A named test was actually executed and passed; scope depends on its environment and mocks |
+| Source inspected | Implementation exists; runtime behavior is not established |
+| Automated test passed | A named test actually ran and passed; scope depends on mocks and environment |
 | User-reported production test | Project owner reported or showed a manual production result |
-| Independently production tested | A production test was independently executed and its raw evidence retained |
+| Independently production tested | Production test independently executed with raw evidence retained |
 
-Do not combine these levels or upgrade one to another.
+Do not combine these levels. Results below are owner-reported/manual, not independently reproduced by this register.
 
-## Production walkthrough
+## Production environment
 
-| Workflow | Evidence recorded | Level | Notes |
-|---|---|---|---|
-| Login page loads | User confirmed page loads | User-reported production test | Frontend reachable |
-| Backend readiness | Screenshot showed `status: ready`, PostgreSQL and authentication OK | User-reported production test | Health endpoint response observed |
-| Workspace loads | Screenshot showed authenticated workspace | User-reported production test | Workspace showed no organization before creation |
-| Organization creation | Screenshot showed WorkSphere organization and Owner membership | User-reported production test | One organization visible |
-| Project creation | Screenshot showed WorkSphere Production Test in project list/details | User-reported production test | One active project visible |
-| Task creation | Screenshot showed created task and `task.created` activity | User-reported production test | Task appeared under project |
-| Task status update | User replied “pass” after changing status | User-reported production test | No separate post-update screenshot retained in this register |
-| Members directory | Screenshot showed owner member entry and Teams section with zero teams | User-reported production test | Directory loads; team creation not tested |
-| Invitation page | Screenshots showed creation and acceptance forms | User-reported production test | Email delivery not enabled; no invitation sent |
-| Reports | Screenshot showed “Analytics reporting is temporarily unavailable” | User-reported production test | Observed unavailable |
-| Organization settings | Organization dashboard showed unavailable | User-reported production test | Observed unavailable |
-| Ownership transfer | Organization dashboard showed unavailable | User-reported production test | Observed unavailable |
+- Frontend: https://worksphere-saas-eight.vercel.app
+- Backend: https://worksphere-api-0cmh.onrender.com
+- Readiness endpoint: https://worksphere-api-0cmh.onrender.com/api/v1/health/ready
+- Owner-reported readiness response: ready; PostgreSQL and authentication reported healthy.
 
-## Previously reported authentication checks
+## Expanded 13-workflow production verification
 
-The project owner reported all six production scenarios passed. See [production authentication smoke-test record](../deployment/2026-12-07-production-auth-smoke-tests.md).
+| # | Workflow | Result | Evidence level | Scope / caveat |
+|---:|---|---|---|---|
+| 1 | Team creation | PASS | User-reported production test | Production Verification Team created |
+| 2 | Invitation creation | PASS | User-reported production test | Pending invitation created with Manager role and expiry. A token appeared in a screenshot; revoke/expire it and never include it in submission material |
+| 3 | Invitation acceptance | PASS | User-reported production test | Second account Kittu joined with Project Manager membership |
+| 4 | Organization member role change | PASS | User-reported production test | Kittu changed from Manager to Member; distinct from team-level role |
+| 5 | Milestone creation | PASS | User-reported production test | Production Verification Milestone created |
+| 6 | Project editing | PASS | User-reported production test | Project renamed to WorkSphere Production Test Updated; success message shown |
+| 7 | Task priority and assignee update | PASS | User-reported production test | Priority set to High and assignee set to Kittu; status was In Progress |
+| 8 | Task comment | PASS | User-reported production test | Owner confirmed comment creation; screenshot not retained here |
+| 9 | Task activity history | PASS (basic) | User-reported production test | Feed showed task.created (v1) and task.updated (v2); field-level change detail is not established |
+| 10 | Project attachment upload/download | FAIL | User-reported production test | Upload showed “Uploads are temporarily unavailable. Please try again later.” No successful upload; download not verified |
+| 11 | Task attachment upload/download | FAIL | User-reported production test | Same unavailable message; no successful upload; download not verified |
+| 12 | Project archive | PASS | User-reported production test | Project disappeared from active projects; restore/unarchive not tested |
+| 13 | Persistence after refresh/re-login | PASS with scope limitation | User-reported production test | Session survived refresh; after logout/re-login, owner, Kittu, Production Verification Team and Kittu’s team role Lead remained. Task visibility after archive was blocked by archived parent project; project/task persistence was not separately isolated |
 
-1. Register new account.
-2. Login with new account.
+**Summary: 11 PASS and 2 FAIL.** This is a count of 13 owner-reported workflow checks, not a score or independent verification. Both attachment upload workflows failed; downloads remain unverified.
+
+## Authentication smoke tests
+
+The project owner also reported six production scenarios passed:
+1. Register a new account.
+2. Login with the new account.
 3. Refresh workspace and confirm session persists.
 4. Logout and verify protected-page redirect.
 5. Incorrect password is rejected.
 6. Another user's workspace access is prevented.
 
-These remain user-reported manual checks unless a raw browser trace, HTTP transcript, or independent test log is retained.
+These remain user-reported manual checks unless raw browser traces, HTTP transcripts, or independent test logs are retained.
 
-## Outstanding production verification
+## Earlier production observations
 
-| Workflow | Status |
-|---|---|
-| Team creation | Not tested |
-| Invitation creation | Not tested end-to-end |
-| Invitation acceptance using second account | Not tested |
-| Member role change | Not tested |
-| Project milestone create/update | Not tested |
-| Project edit and persistence | Not tested |
-| Task priority and assignee update | Not tested |
-| Task comments | Not tested |
-| Activity history after multiple updates | Partially tested |
-| Project attachment upload/download | Not tested |
-| Task attachment upload/download | Not tested |
-| Project archive | Not tested |
-| Persistence after refresh and re-login for project/task data | Not fully verified |
+| Area | Observation | Evidence level |
+|---|---|---|
+| Login and workspace | Deployed login page and authenticated workspace loaded | User-reported production test |
+| Backend readiness | Ready status; PostgreSQL and authentication healthy | User-reported production test |
+| Organization and project | Organization and project created and displayed | User-reported production test |
+| Reports | Analytics reporting displayed an unavailable message | User-reported production test |
+| Organization settings | Observed unavailable | User-reported production test |
+| Ownership transfer | Observed unavailable | User-reported production test |
+| Invitation delivery | Email delivery not enabled; token sharing is manual | User-reported production observation |
 
-## Existing automated evidence to reconcile
+## Automated test evidence and limits
 
-The assessment tracker currently records historical test runs including:
-- Backend unit suite: 328/328 database-free tests (2026-12-07).
-- Analytics service: 42/42 database-free pytest tests (2026-12-07).
-- Worker suite: 34/34 database-free mocked/in-memory tests (2026-12-07).
-- Isolated PostgreSQL migration verification for migrations 0001–0016 (2026-12-07).
+A prior read-only Codex audit report recorded 31 frontend tests passed, 89 focused backend tests passed, backend syntax/check passed, and frontend lint passed. The report described these as database-free, mock-backed, temporary-file, or loopback-server tests as applicable. It did not independently exercise production data or prove live analytics, workers, external delivery, or attachment storage. Re-run commands and retain fresh logs before presenting these totals as current.
 
-These are repository-tracker records and should be cross-checked against current logs/artifacts before being repeated in a formal submission. They do not prove production analytics, workers, external delivery, or attachment storage are operational.
+The assessment tracker also contains historical records for backend unit, analytics, worker, and isolated PostgreSQL migration tests. Cross-check exact logs/artifacts and the current revision before using those totals in a formal score.
 
-## Documentation reconciliation warning
+## Remaining production limitations and unverified scope
 
-The existing `docs/ASSESSMENT_TRACKER.md` contains older statements that production deployment is blocked and that no service was deployed. Those statements conflict with the December 7 production deployment evidence and user-observed live frontend/backend workflows. Reconcile the tracker in a separate reviewed change before submission. Do not silently overwrite historical evidence or promote entire assessment areas to complete based on a small set of smoke tests.
+- Project and task attachment uploads failed in the tested production session; downloads consequently remain unverified.
+- Analytics reporting was observed unavailable.
+- Organization settings and ownership transfer were observed unavailable.
+- Invitation email delivery is not enabled; token sharing is manual. Protect/revoke any token exposed in screenshots.
+- Project archive was tested; restore/unarchive was not.
+- Basic task activity entries were visible; field-level audit detail was not established.
+- Persistence was confirmed for session, organization membership, team, and team role; project/task persistence was not separately isolated after re-login.
+- Production verification is not endpoint-by-endpoint security certification, complete multi-tenant assurance, or a disaster-recovery test.
+
+## Submission evidence rules
+
+1. Preserve screenshots with date, workflow, and sanitized account context.
+2. Never commit passwords, invitation tokens, cookies, database URLs, secret values, or private user data.
+3. Keep source inspection, automated tests, owner-reported production tests, and independent production tests clearly separated.
+4. Do not count source-code presence or mocked tests as verified production functionality.
+5. Retain failures and limitations rather than hiding them.
