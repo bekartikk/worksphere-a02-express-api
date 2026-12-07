@@ -4,7 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check src/contracts.js && node --check src/retry.js && node --check src/queue-adapter.js && node --check src/handlers.js && node --check src/worker.js && node --check src/outbox-bridge.js && node --check src/webhook-transport.js && node --check src/index.js",
-    "test": "node --test test/jobs-and-workers.test.js test/webhook-transport.test.js"
+    "start": "node src/runtime.js",
+    "preflight": "node src/preflight.js",
+    "check": "node --check src/contracts.js && node --check src/retry.js && node --check src/queue-adapter.js && node --check src/bullmq-queue-adapter.js && node --check src/handlers.js && node --check src/worker.js && node --check src/outbox-bridge.js && node --check src/outbox-runner.js && node --check src/postgres-outbox-store.js && node --check src/postgres-maintenance-store.js && node --check src/postgres-tls.js && node --check src/runtime.js && node --check src/preflight.js && node --check src/webhook-transport.js && node --check src/index.js",
+    "test": "node --test test/jobs-and-workers.test.js test/webhook-transport.test.js test/postgres-tls.test.js"
+  },
+  "dependencies": {
+    "bullmq": "^5.0.0",
+    "ioredis": "^5.4.0",
+    "pg": "^8.13.1"
   }
 }

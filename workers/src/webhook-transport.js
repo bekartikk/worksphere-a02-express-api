@@ -218,7 +218,7 @@ export function createSignedWebhookSender({
   if (typeof fetchImpl !== "function" && typeof httpsRequestImpl !== "function") {
     throw new TypeError("fetchImpl or httpsRequestImpl function is required.");
   }
-  return async function sendWebhookJob(payload) {
+  return async function sendWebhookJob(payload, context = {}) {
     const config = await resolveWebhookConfig(payload.organizationId, payload.webhookId);
     if (!config || config.status !== "active" || config.organizationId !== payload.organizationId) {
       throw new PermanentJobError("Tenant webhook configuration is missing or inactive.", "WEBHOOK_NOT_FOUND");
@@ -255,12 +255,22 @@ export function createSignedWebhookSender({
       .update(bodyString, "utf8")
       .digest("hex");
 
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const requestSignal = context?.signal
+      ? (typeof AbortSignal.any === "function"
+        ? AbortSignal.any([context.signal, timeoutSignal])
+        : context.signal)
+      : timeoutSignal;
+
     let response;
     try {
+      if (requestSignal.aborted) {
+        throw requestSignal.reason ?? new Error("Webhook request aborted.");
+      }
       response = await transportFetch(safeUrl, {
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: requestSignal,
         headers: {
           "Content-Type": "application/json",
           "User-Agent": "WorkSphere-Worker-Webhooks/1.0",

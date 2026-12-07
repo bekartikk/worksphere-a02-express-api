@@ -84,23 +84,34 @@ export class OutboxBridge {
       } catch (error) {
         const errorCode = error?.code ?? "OUTBOX_FORWARD_FAILED";
         const permanent = error instanceof JobValidationError || error?.retryable === false;
-        if (permanent && typeof this._store.markPermanentFailure === "function") {
-          await this._store.markPermanentFailure(row?.id, errorCode, {
-            claimToken: row?.claim_token,
-            attemptCount: row?.attempt_count
-          });
-        } else {
-          await this._store.markFailed(row?.id, errorCode, {
-            retryable: !permanent,
-            claimToken: row?.claim_token,
-            attemptCount: row?.attempt_count
-          });
+        const attemptCount = Number.isInteger(row?.attempt_count) && row.attempt_count >= 1
+          ? row.attempt_count
+          : 1;
+        let claimLost = false;
+        let storeErrorCode = null;
+        try {
+          if (permanent && typeof this._store.markPermanentFailure === "function") {
+            await this._store.markPermanentFailure(row?.id, errorCode, {
+              claimToken: row?.claim_token,
+              attemptCount
+            });
+          } else {
+            await this._store.markFailed(row?.id, errorCode, {
+              retryable: !permanent,
+              claimToken: row?.claim_token,
+              attemptCount
+            });
+          }
+        } catch (storeError) {
+          storeErrorCode = storeError?.code ?? "OUTBOX_FAILURE_RECORD_FAILED";
+          claimLost = storeErrorCode === "OUTBOX_CLAIM_LOST";
         }
         results.push({
           outboxId: row?.id,
-          status: permanent ? "dead_lettered" : "failed",
+          status: claimLost ? "claim_lost" : permanent ? "dead_lettered" : "failed",
           retryable: !permanent,
-          errorCode
+          errorCode,
+          ...(storeErrorCode ? { storeErrorCode } : {})
         });
         continue;
       }
@@ -117,10 +128,15 @@ export class OutboxBridge {
         });
       } catch (ackError) {
         const errorCode = ackError?.code ?? "OUTBOX_ACK_FAILED";
+        let ackErrorRecordCode = null;
         if (typeof this._store.markAckError === "function") {
-          await this._store.markAckError(row.id, errorCode, enqueued.job.id, {
-            claimToken: row.claim_token
-          });
+          try {
+            await this._store.markAckError(row.id, errorCode, enqueued.job.id, {
+              claimToken: row.claim_token
+            });
+          } catch (recordError) {
+            ackErrorRecordCode = recordError?.code ?? "OUTBOX_ACK_RECORD_FAILED";
+          }
         }
         results.push({
           outboxId: row.id,
@@ -128,7 +144,8 @@ export class OutboxBridge {
           enqueued: true,
           deduplicated: Boolean(enqueued.deduplicated),
           jobId: enqueued.job.id,
-          errorCode
+          errorCode,
+          ...(ackErrorRecordCode ? { ackErrorRecordCode } : {})
         });
       }
     }

@@ -1,16 +1,17 @@
 """Read-only PostgreSQL analytics repository adapter aligned with migration 0006 and RLS.
 
-NOTE ON CURRENT ENVIRONMENT & SCHEMA GAPS:
-1. No PostgreSQL Python driver (such as psycopg) is currently installed in
-   analytics-service/.venv; this module uses a DB-API 2.0 Connection protocol so
-   it can be unit-tested with mocks without installing drivers or connecting.
+NOTES ON SCHEMA & RUNTIME BEHAVIOR:
+1. Requires PostgreSQL DB-API 2.0 connections (such as psycopg>=3.1.0, declared in
+   pyproject.toml [api]) connected to a provisioned PostgreSQL 0006+ instance.
 2. Migration 0004/0006 FORCE ROW LEVEL SECURITY requires BOTH transaction-local
    settings inside each read-only transaction:
    - app.current_session_token_hash (64-hex lowercase SHA-256 digest of live session)
    - app.current_organization_id (verified organization UUID)
    The session digest is received per-request strictly from the HMAC-verified
    ServiceAuthContext minted server-side by the Express gateway, never from client input.
-3. public.tasks in migration 0006 omits completed_at, estimated_hours, and
+3. Enforces transaction-local ``statement_timeout`` inside ``BEGIN READ ONLY`` so
+   long-running analytical queries fail bounded and map cleanly to 503.
+4. public.tasks in migration 0006 omits completed_at, estimated_hours, and
    logged_hours columns. This adapter declares SourceCapabilities with those
    capabilities set to False and sets completed_at=None, estimated_hours=None,
    and logged_hours=None rather than fabricating 0.0 values.
@@ -69,12 +70,65 @@ class PostgresAnalyticsRepository:
         self,
         *,
         connection_factory: Callable[[], DbConnection],
+        statement_timeout_ms: int = 5000,
     ) -> None:
+        if (
+            isinstance(statement_timeout_ms, bool)
+            or not isinstance(statement_timeout_ms, int)
+            or statement_timeout_ms < 100
+            or statement_timeout_ms > 60_000
+        ):
+            raise ValueError(
+                "statement_timeout_ms must be an integer between 100 and 60000."
+            )
         self._connection_factory = connection_factory
+        self._statement_timeout_ms = statement_timeout_ms
 
     def source_capabilities(self) -> SourceCapabilities:
         """Declare schema-backed optional fields available in migration 0006."""
         return POSTGRES_0006_CAPABILITIES
+
+    def ping(self) -> bool:
+        """Verify PostgreSQL connectivity using a bounded read-only transaction."""
+        conn: DbConnection | None = None
+        cursor: DbCursor | None = None
+        tx_started = False
+        try:
+            conn = self._connection_factory()
+            cursor = conn.cursor()
+            cursor.execute("BEGIN READ ONLY")
+            tx_started = True
+            cursor.execute(
+                "SELECT set_config('statement_timeout', %s, true)",
+                (f"{self._statement_timeout_ms}ms",),
+            )
+            cursor.execute("SELECT 1")
+            row = cursor.fetchone()
+            cursor.execute("COMMIT")
+            tx_started = False
+            if isinstance(row, (tuple, list)) and row:
+                return row[0] == 1
+            if isinstance(row, dict):
+                return next(iter(row.values()), None) == 1
+            return False
+        except Exception:
+            if tx_started and cursor is not None:
+                try:
+                    cursor.execute("ROLLBACK")
+                except Exception:
+                    pass
+            return False
+        finally:
+            if cursor is not None:
+                try:
+                    cursor.close()
+                except Exception:
+                    pass
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
 
     def fetch_organization_snapshot(
         self,
@@ -126,6 +180,10 @@ class PostgresAnalyticsRepository:
             cursor.execute(
                 "SELECT set_config('app.current_organization_id', %s, true)",
                 (canonical_org,),
+            )
+            cursor.execute(
+                "SELECT set_config('statement_timeout', %s, true)",
+                (f"{self._statement_timeout_ms}ms",),
             )
 
             cursor.execute(_PROJECTS_SQL, (canonical_org,))

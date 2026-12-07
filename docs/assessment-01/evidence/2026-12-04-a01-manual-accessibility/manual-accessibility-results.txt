@@ -1,0 +1,45 @@
+A01 Manual Accessibility Results
+Date performed: 2026-12-04
+Browser: Google Chrome
+Screen reader: Windows Narrator
+
+These are user-reported manual results and were not independently witnessed.
+
+Screen-reader and keyboard checks were reported passed across:
+- Homepage
+- Login
+- Registration
+- Owner workspace
+- Member workspace
+- Organization switching
+- Workspace modules
+- Platform access-denied page
+
+200% browser zoom checks were reported passed for:
+- Homepage
+- Login
+- Registration
+- Owner workspace
+- Organization switching
+- Projects
+- Tasks
+- Members
+- Teams
+- Invitations
+- Reports
+- Platform access-denied page
+- Member workspace
+
+Responsive mobile navigation was checked at approximately 395 px.
+
+Supporting screenshots:
+- screenreader-login-errors.png
+- screenreader-mobile-nav-expanded.png
+- zoom200-auth-forms.png
+- zoom200-owner-tasks.png
+- zoom200-organization-switch.png
+
+The screenshots are supporting visual evidence only. They do not independently
+prove that Windows Narrator announced content or state changes. These reported
+checks do not constitute a complete WCAG audit or independently verified
+accessibility conformance.

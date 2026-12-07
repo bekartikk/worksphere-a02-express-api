@@ -62,14 +62,164 @@ Implements **Assessment 05 (Python Processing Package)** and **Assessment 06 (Fa
 
 ## Remaining Production Blockers (Do Not Claim Production Completion)
 
-1. **Redis driver & infrastructure:** `redis` Python package is not installed in `.venv` and no Redis server is provisioned (`RedisNonceReplayStore` is verified against mocks only; `InMemoryNonceReplayStore` is not production-safe).
-2. **PostgreSQL Python driver & schema parity:** No Python PostgreSQL driver (`psycopg`) is installed in `.venv`, migration `0006_task_management.sql` is not yet applied on `worksphere_local_test`, and `public.tasks` in `0006` omits `completed_at`, `estimated_hours`, and `logged_hours` (reported explicitly as `None` with `metric_availability = "unavailable"`). A dedicated non-session DB analytics role/RLS policy remains a future migration decision.
-3. **End-to-end live cross-service run:** Express -> FastAPI -> Redis -> PostgreSQL live integration remains blocked until Redis, `psycopg`, and `0006` provisioning are approved.
+1. **Live Redis & PostgreSQL server provisioning:** `redis>=5.0.0` and `psycopg>=3.1.0` are declared in `pyproject.toml` (`api` extras) and installed in `.venv`, and `config.py` wires `RedisNonceReplayStore` + `PostgresAnalyticsRepository`, **but** no live Redis or PostgreSQL `0006` server is provisioned in this environment (`InMemoryNonceReplayStore` is restricted to `WORKSPHERE_ENV=test`).
+2. **Schema optional fields (`0006`):** `public.tasks` in `0006` omits `completed_at`, `estimated_hours`, and `logged_hours` (reported explicitly as `None` with `metric_availability = "unavailable"`). A dedicated non-session DB analytics role/RLS policy remains a future migration decision.
+3. **End-to-end live cross-service run:** Express -> FastAPI -> Redis -> PostgreSQL live integration remains pending until live Redis and PostgreSQL (`0006`) instances are provisioned.
 
-## Running DB-Free Verification
+## Startup & Environment Variable Names
+
+Run via Uvicorn entrypoint (`python -m worksphere_analytics.api.main`):
+
+- Required runtime env var **NAMES**: `WORKSPHERE_ENV` (`development` | `test` | `production`), `WORKSPHERE_ANALYTICS_HMAC_KEY_ID`, `WORKSPHERE_ANALYTICS_HMAC_KEY`.
+- Required in `production`: `WORKSPHERE_ANALYTICS_ISSUER`, `WORKSPHERE_ANALYTICS_AUDIENCE`, `WORKSPHERE_ANALYTICS_REDIS_URL` (`redis://`/`rediss://`), `WORKSPHERE_ANALYTICS_DATABASE_URL` (`postgresql://`/`postgres://`), plus Python drivers `redis>=5.0.0` and `psycopg>=3.1.0`.
+- PostgreSQL connections always pass `sslmode=verify-full` to libpq, validating both the certificate chain and endpoint hostname. Set `WORKSPHERE_ANALYTICS_DATABASE_CA_CERT_PATH` to an absolute path when the provider CA is not in libpq's default root bundle; the file must exist and be readable. In containers, mount the CA bundle read-only at that path. If unset, libpq's default root certificate location is used and connection fails closed if it cannot validate the server.
+- Do not add `ssl*` query parameters to `WORKSPHERE_ANALYTICS_DATABASE_URL`; the application rejects them so URL parsing cannot override the verified TLS settings. The URL hostname is the name verified by `sslmode=verify-full`.
+- Optional: `WORKSPHERE_ANALYTICS_HOST` (default `127.0.0.1`), `WORKSPHERE_ANALYTICS_PORT` (default `8000`), `WORKSPHERE_ANALYTICS_DB_STATEMENT_TIMEOUT_MS` (`100`–`60000`, default `5000`), `WORKSPHERE_ANALYTICS_ALLOW_TEST_INMEMORY` (`1` permitted only when `WORKSPHERE_ENV=test`).
+- Failure behavior: fails closed on startup (`AnalyticsConfigurationError`) if env config or `redis`/`psycopg` drivers are missing in production, and fails closed with `503` on Redis/PostgreSQL outages or statement timeouts.
+
+### Local Startup (Production-Style with Provisioned DB/Redis)
 
 ```powershell
+# PowerShell: set required variables for your environment before starting
+$env:WORKSPHERE_ENV = "production"
+$env:WORKSPHERE_ANALYTICS_HOST = "127.0.0.1"
+$env:WORKSPHERE_ANALYTICS_PORT = "8000"
+$env:WORKSPHERE_ANALYTICS_ISSUER = "worksphere-business-api"
+$env:WORKSPHERE_ANALYTICS_AUDIENCE = "worksphere-analytics-service"
+$env:WORKSPHERE_ANALYTICS_HMAC_KEY_ID = "<key-id>"
+$env:WORKSPHERE_ANALYTICS_HMAC_KEY = "<43-char-base64url-32-byte-secret>"
+$env:WORKSPHERE_ANALYTICS_REDIS_URL = "redis://127.0.0.1:6379/0"
+$env:WORKSPHERE_ANALYTICS_DATABASE_URL = "postgresql://<role>:<password>@<host>:5432/<db>"
+$env:WORKSPHERE_ANALYTICS_DB_STATEMENT_TIMEOUT_MS = "5000"
+.\analytics-service\.venv\Scripts\python.exe -m worksphere_analytics.api.main
+```
+
+## Sample Requests & Responses
+
+### `GET /api/v1/health/ready` (Public)
+
+```http
+GET /api/v1/health/ready HTTP/1.1
+Host: 127.0.0.1:8000
+```
+
+```json
+{
+  "status": "ready",
+  "service": "worksphere-analytics",
+  "auth_configured": true,
+  "replay_store_ready": true,
+  "repository_ready": true
+}
+```
+
+### `GET /api/v1/analytics/overview` (Signed Service Context, Migration `0006`)
+
+```http
+GET /api/v1/analytics/overview?start_date=2026-12-01&end_date=2026-12-01&as_of_date=2026-12-02 HTTP/1.1
+Host: 127.0.0.1:8000
+Authorization: Bearer <base64url_claims>.<base64url_hmac_sha256>
+```
+
+```json
+{
+  "organization_id": "11111111-1111-4111-8111-111111111111",
+  "as_of_date": "2026-12-02",
+  "window_start": "2026-12-01",
+  "window_end": "2026-12-01",
+  "total_projects": 1,
+  "active_projects": 1,
+  "total_tasks": 1,
+  "completion_rate_pct": 100.0,
+  "total_estimated_hours": null,
+  "total_logged_hours": null,
+  "metric_availability": {
+    "status_and_priority": "available",
+    "overdue_and_unassigned": "available",
+    "project_and_assignee_counts": "available",
+    "daily_created_throughput": "available",
+    "daily_completed_throughput": "unavailable",
+    "cycle_time": "unavailable",
+    "estimated_hours": "unavailable",
+    "logged_hours": "unavailable"
+  },
+  "status_distribution": [
+    { "key": "todo", "count": 0, "percentage": 0.0 },
+    { "key": "in_progress", "count": 0, "percentage": 0.0 },
+    { "key": "blocked", "count": 0, "percentage": 0.0 },
+    { "key": "done", "count": 1, "percentage": 100.0 }
+  ],
+  "priority_distribution": [
+    { "key": "low", "count": 0, "percentage": 0.0 },
+    { "key": "normal", "count": 0, "percentage": 0.0 },
+    { "key": "high", "count": 1, "percentage": 100.0 },
+    { "key": "urgent", "count": 0, "percentage": 0.0 }
+  ],
+  "overdue_metrics": {
+    "overdue_count": 0,
+    "due_within_7_days_count": 0,
+    "unassigned_open_count": 0
+  },
+  "cycle_time": {
+    "completed_sample_count": 0,
+    "average_hours": null,
+    "median_hours": null,
+    "p90_hours": null
+  },
+  "project_summaries": [
+    {
+      "project_id": "33333333-3333-4333-8333-333333333331",
+      "name": "Roadmap",
+      "status": "active",
+      "total_tasks": 1,
+      "done_tasks": 1,
+      "blocked_tasks": 0,
+      "overdue_tasks": 0,
+      "completion_rate_pct": 100.0,
+      "estimated_hours": null,
+      "logged_hours": null
+    }
+  ],
+  "assignee_workloads": [
+    {
+      "assignee_user_id": "44444444-4444-4444-8444-444444444441",
+      "total_tasks": 1,
+      "open_tasks": 0,
+      "blocked_tasks": 0,
+      "done_tasks": 1,
+      "overdue_tasks": 0,
+      "estimated_hours": null,
+      "logged_hours": null
+    }
+  ],
+  "daily_throughput": [
+    {
+      "day": "2026-12-01",
+      "created_count": 1,
+      "completed_count": null
+    }
+  ]
+}
+```
+
+> Note: `/api/v1/analytics/projects`, `/api/v1/analytics/workloads`, and `/api/v1/analytics/throughput` accept the same `Authorization: Bearer <token>` and optional `start_date`/`end_date`/`as_of_date` query parameters and return focused slices of the schema above (`projects`, `overdue_metrics` + `workloads`, or `cycle_time` + `daily_throughput`) with `metric_availability`.
+
+## Verification Commands
+
+```powershell
+# 1. DB-free compile, dependency check, and full A05/A06 + Node/Python parity suite
+.\analytics-service\.venv\Scripts\python.exe -m pip check
 .\analytics-service\.venv\Scripts\python.exe -m compileall -q analytics-service\src analytics-service\tests
 .\analytics-service\.venv\Scripts\python.exe -m pytest analytics-service\tests -v
-Set-Location backend; npm.cmd run check; npm.cmd run test:unit
+
+# 2. Express <-> FastAPI gateway contract tests
+Set-Location backend
+node --test test\unit\analytics-integration.test.js
+
+# 3. Safe read-only live-integration preflight (checks env, PostgreSQL metadata, and Redis PING without printing secrets)
+.\analytics-service\.venv\Scripts\python.exe -m worksphere_analytics.api.preflight
+
+# 4. Optional operator-supplied authenticated RLS snapshot smoke check (supply an existing org UUID & active session SHA-256 locally; never invent or commit values)
+# Set process-local env vars WORKSPHERE_PREFLIGHT_ORG_ID and WORKSPHERE_PREFLIGHT_SESSION_HASH first, then:
+.\analytics-service\.venv\Scripts\python.exe -c "import os; from worksphere_analytics.api.config import build_postgres_analytics_repository; repo = build_postgres_analytics_repository(os.environ['WORKSPHERE_ANALYTICS_DATABASE_URL']); projects, tasks = repo.fetch_organization_snapshot(os.environ['WORKSPHERE_PREFLIGHT_ORG_ID'], session_token_hash=os.environ['WORKSPHERE_PREFLIGHT_SESSION_HASH']); print({'projects': len(projects), 'tasks': len(tasks), 'capabilities': repo.source_capabilities()})"
 ```

@@ -1,8 +1,7 @@
 """Redis-backed NonceReplayStore adapter using atomic SET NX EX semantics.
 
-NOTE: The 'redis' Python package is not installed in analytics-service/.venv and no
-live Redis instance is provisioned yet. Install 'redis>=5.0.0' and supply a live
-Redis client (e.g., redis.Redis.from_url(...)) before enabling production replay defense.
+Requires the ``redis`` Python package (>=5.0.0, declared in pyproject.toml [api])
+and a live Redis 7+ instance with persistent storage in production deployments.
 """
 
 from __future__ import annotations
@@ -69,3 +68,13 @@ class RedisNonceReplayStore:
         if stored is True or stored in ("OK", b"OK"):
             return True
         return False
+
+    def ping(self) -> bool:
+        """Check Redis reachability without mutating keys or exposing credentials."""
+        ping_fn = getattr(self._client, "ping", None)
+        if not callable(ping_fn):
+            return True
+        try:
+            return bool(ping_fn())
+        except Exception:
+            return False

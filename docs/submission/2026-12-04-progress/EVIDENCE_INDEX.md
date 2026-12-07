@@ -30,11 +30,7 @@ Paths below are repository-relative. Existing evidence is referenced in place an
   - `docs\assessment-01\evidence\2026-12-04-a01-remaining-evidence\screenshots\12-invitations-workspace.png`
   - `docs\assessment-01\evidence\2026-12-04-a01-remaining-evidence\screenshots\13-reports-unavailable-state.png`
   - `docs\assessment-01\evidence\2026-12-04-a01-remaining-evidence\screenshots\14-mobile-workspace-375px.png`
-- Preserved frontend test-result files:
-  - `docs\assessment-01\evidence\test-results\frontend-unit-tests.txt`
-  - `docs\assessment-01\evidence\test-results\frontend-e2e-tests.txt`
-  - `docs\assessment-01\evidence\test-results\frontend-lint.txt`
-  - `docs\assessment-01\evidence\test-results\frontend-build.txt`
+- Raw frontend console/test-output logs are not included in this submission snapshot. Historical counts are summaries only; the current release-gate results are recorded in the root README and assessment tracker, with local/mock versus live-service limits stated there.
 - Historical review report and outputs (not raw proof of the 2026-12-04 counts):
   - `docs\assessment-01\evidence\2026-12-02-a01-final-review\README.md`
   - `docs\assessment-01\evidence\2026-12-02-a01-final-review\frontend-unit-tests.txt`

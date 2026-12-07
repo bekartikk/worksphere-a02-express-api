@@ -152,11 +152,30 @@ def test_postgres_repository_enforces_rls_context_and_maps_0006_rows() -> None:
     assert cursor.executed[1][1] == (SESSION_HASH,)
     assert "worksphere_auth.is_current_member" in ops[2]
     assert "app.current_organization_id" in ops[3]
-    assert "FROM public.projects" in ops[4]
-    assert "FROM public.tasks" in ops[5]
-    assert ops[6] == "COMMIT"
-    assert cursor.executed[4][1] == (ORG_A,)
+    assert "statement_timeout" in ops[4]
+    assert cursor.executed[4][1] == ("5000ms",)
+    assert "FROM public.projects" in ops[5]
+    assert "FROM public.tasks" in ops[6]
+    assert ops[7] == "COMMIT"
     assert cursor.executed[5][1] == (ORG_A,)
+    assert cursor.executed[6][1] == (ORG_A,)
+
+    with pytest.raises(ValueError):
+        PostgresAnalyticsRepository(connection_factory=lambda: conn, statement_timeout_ms=50)
+    with pytest.raises(ValueError):
+        PostgresAnalyticsRepository(connection_factory=lambda: conn, statement_timeout_ms=True)
+
+    custom_cursor = _FakePgCursor(is_member=True)
+    custom_conn = _FakePgConnection(custom_cursor)
+    custom_repo = PostgresAnalyticsRepository(
+        connection_factory=lambda: custom_conn,
+        statement_timeout_ms=2500,
+    )
+    custom_repo.fetch_organization_snapshot(ORG_A, session_token_hash=SESSION_HASH)
+    assert custom_cursor.executed[4] == (
+        "SELECT set_config('statement_timeout', %s, true)",
+        ("2500ms",),
+    )
 
 
 def test_postgres_repository_rolls_back_and_closes_on_every_failure() -> None:
@@ -177,6 +196,7 @@ def test_postgres_repository_rolls_back_and_closes_on_every_failure() -> None:
         "app.current_session_token_hash",
         "is_current_member",
         "app.current_organization_id",
+        "statement_timeout",
         "FROM public.projects",
         "FROM public.tasks",
         "COMMIT",
@@ -227,7 +247,8 @@ async def test_fastapi_with_postgres_repository_passes_verified_session_hash_and
         issued_at=FIXED_NOW,
     )
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://testserver",
     ) as client:
         resp = await client.get(
             "/api/v1/analytics/overview",
@@ -318,7 +339,8 @@ async def test_redis_replay_store_consumes_rejects_duplicate_and_fails_closed() 
         issued_at=FIXED_NOW,
     )
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://testserver",
     ) as client:
         resp = await client.get(
             "/api/v1/analytics/overview",
@@ -363,6 +385,14 @@ def test_runtime_config_validates_strictly_and_fails_closed_in_production() -> N
             }
         )
 
+    with pytest.raises(AnalyticsConfigurationError):
+        load_runtime_config(
+            {
+                "WORKSPHERE_ENV": "test",
+                "WORKSPHERE_ANALYTICS_DB_STATEMENT_TIMEOUT_MS": "99",
+            }
+        )
+
     prod_cfg = load_runtime_config(
         {
             "WORKSPHERE_ENV": "production",
@@ -372,12 +402,14 @@ def test_runtime_config_validates_strictly_and_fails_closed_in_production() -> N
             "WORKSPHERE_ANALYTICS_HMAC_KEY": TEST_KEY_B64URL,
             "WORKSPHERE_ANALYTICS_REDIS_URL": "redis://127.0.0.1:6379/0",
             "WORKSPHERE_ANALYTICS_DATABASE_URL": "postgresql://worksphere_app@127.0.0.1:5432/worksphere",
+            "WORKSPHERE_ANALYTICS_DB_STATEMENT_TIMEOUT_MS": "4000",
         }
     )
     assert prod_cfg.signing_keys == {TEST_KEY_ID: TEST_KEY_BYTES}
-    # Production refuses startup without real non-inmemory stores injected
-    with pytest.raises(AnalyticsConfigurationError):
-        create_configured_app(prod_cfg)
+    assert prod_cfg.db_statement_timeout_ms == 4000
+    # Production builds with real RedisNonceReplayStore & PostgresAnalyticsRepository when drivers are installed
+    prod_app = create_configured_app(prod_cfg)
+    assert prod_app is not None
 
     test_cfg = load_runtime_config(
         {
@@ -389,3 +421,342 @@ def test_runtime_config_validates_strictly_and_fails_closed_in_production() -> N
     )
     app = create_configured_app(test_cfg)
     assert not any(mw.cls is CORSMiddleware for mw in app.user_middleware)
+
+
+def test_production_runtime_builder_wires_injected_redis_and_postgres_factories() -> None:
+    from worksphere_analytics.api.config import create_configured_app, load_runtime_config
+
+    prod_cfg = load_runtime_config(
+        {
+            "WORKSPHERE_ENV": "production",
+            "WORKSPHERE_ANALYTICS_ISSUER": "worksphere-business-api",
+            "WORKSPHERE_ANALYTICS_AUDIENCE": "worksphere-analytics-service",
+            "WORKSPHERE_ANALYTICS_HMAC_KEY_ID": TEST_KEY_ID,
+            "WORKSPHERE_ANALYTICS_HMAC_KEY": TEST_KEY_B64URL,
+            "WORKSPHERE_ANALYTICS_REDIS_URL": "rediss://127.0.0.1:6379/0",
+            "WORKSPHERE_ANALYTICS_DATABASE_URL": "postgresql://worksphere_app@127.0.0.1:5432/worksphere",
+        }
+    )
+
+    class StubRedis:
+        def set(self, name: str, value: str, *, ex: int, nx: bool = True) -> bool:
+            return True
+
+    app = create_configured_app(
+        prod_cfg,
+        redis_client_factory=lambda _url: StubRedis(),
+        db_connection_factory=lambda _url, **_tls_options: _StubConnection(_StubCursor()),
+    )
+    assert app is not None
+
+
+@pytest.mark.anyio
+async def test_production_app_fails_closed_on_outage_and_unauthorized_requests() -> None:
+    import time
+    from worksphere_analytics.api.config import create_configured_app, load_runtime_config
+
+    prod_cfg = load_runtime_config(
+        {
+            "WORKSPHERE_ENV": "production",
+            "WORKSPHERE_ANALYTICS_ISSUER": "worksphere-business-api",
+            "WORKSPHERE_ANALYTICS_AUDIENCE": "worksphere-analytics-service",
+            "WORKSPHERE_ANALYTICS_HMAC_KEY_ID": TEST_KEY_ID,
+            "WORKSPHERE_ANALYTICS_HMAC_KEY": TEST_KEY_B64URL,
+            "WORKSPHERE_ANALYTICS_REDIS_URL": "rediss://127.0.0.1:6379/0",
+            "WORKSPHERE_ANALYTICS_DATABASE_URL": "postgresql://worksphere_app@127.0.0.1:5432/worksphere",
+        }
+    )
+
+    class DownRedis:
+        def set(self, name: str, value: str, *, ex: int, nx: bool = True) -> bool:
+            raise ConnectionError("redis down")
+
+        def ping(self) -> bool:
+            raise ConnectionError("redis down")
+
+    def broken_db(_url: str, **_tls_options: str):
+        raise ConnectionError("postgres down")
+
+    app = create_configured_app(
+        prod_cfg,
+        redis_client_factory=lambda _url: DownRedis(),
+        db_connection_factory=broken_db,
+    )
+    tok = sign_service_context(
+        key_id=TEST_KEY_ID,
+        signing_key=TEST_KEY_BYTES,
+        actor_user_id=USER_A,
+        organization_id=ORG_A,
+        role="admin",
+        session_token_hash=SESSION_HASH,
+        issued_at=int(time.time()),
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://testserver",
+    ) as client:
+        unauth = await client.get("/api/v1/analytics/overview")
+        assert unauth.status_code == 401
+        redis_down = await client.get(
+            "/api/v1/analytics/overview",
+            headers={"Authorization": f"Bearer {tok}"},
+        )
+        assert redis_down.status_code == 503
+
+        # Liveness remains 200 ok while readiness reports 503 not_ready when DB/Redis fail ping
+        health = await client.get("/api/v1/health")
+        assert health.status_code == 200
+        assert health.json()["status"] == "ok"
+
+        ready_down = await client.get("/api/v1/health/ready")
+        assert ready_down.status_code == 503
+        assert ready_down.json() == {
+            "status": "not_ready",
+            "service": "worksphere-analytics",
+            "auth_configured": True,
+            "replay_store_ready": False,
+            "repository_ready": False,
+        }
+
+
+@pytest.mark.anyio
+async def test_readiness_and_analytics_preflight_verify_reachability_without_leaking_secrets() -> None:
+    import json as _json
+    from worksphere_analytics.api.config import create_configured_app, load_runtime_config
+    from worksphere_analytics.api.preflight import run_analytics_preflight
+
+    secret_pg_url = "postgresql://worksphere_app:supersecretpass@db.example.test:5432/neondb"
+    secret_redis_url = "rediss://default:redissecretpass@redis.example.test:6379/0"
+
+    class ReadyRedis:
+        def set(self, name: str, value: str, *, ex: int, nx: bool = True) -> bool:
+            return True
+
+        def ping(self) -> bool:
+            return True
+
+        def close(self) -> None:
+            pass
+
+    class PingCursor(_FakePgCursor):
+        def execute(self, operation: str, parameters=()) -> None:
+            super().execute(operation, parameters)
+            if operation.strip() == "SELECT 1":
+                self._last_rows = [(1,)]
+            elif "database_name" in operation:
+                self._last_rows = [
+                    ("neondb", "worksphere_app", "PostgreSQL 18.7", True, True, True, True)
+                ]
+
+    prod_cfg = load_runtime_config(
+        {
+            "WORKSPHERE_ENV": "production",
+            "WORKSPHERE_ANALYTICS_ISSUER": "worksphere-business-api",
+            "WORKSPHERE_ANALYTICS_AUDIENCE": "worksphere-analytics-service",
+            "WORKSPHERE_ANALYTICS_HMAC_KEY_ID": TEST_KEY_ID,
+            "WORKSPHERE_ANALYTICS_HMAC_KEY": TEST_KEY_B64URL,
+            "WORKSPHERE_ANALYTICS_REDIS_URL": secret_redis_url,
+            "WORKSPHERE_ANALYTICS_DATABASE_URL": secret_pg_url,
+        }
+    )
+    ready_app = create_configured_app(
+        prod_cfg,
+        redis_client_factory=lambda _url: ReadyRedis(),
+        db_connection_factory=lambda _url, **_tls_options: _FakePgConnection(PingCursor()),
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=ready_app), base_url="http://testserver"
+    ) as client:
+        ready = await client.get("/api/v1/health/ready")
+        assert ready.status_code == 200
+        assert ready.json()["status"] == "ready"
+
+    ok, report = run_analytics_preflight(
+        {
+            "WORKSPHERE_ENV": "production",
+            "WORKSPHERE_ANALYTICS_ISSUER": "worksphere-business-api",
+            "WORKSPHERE_ANALYTICS_AUDIENCE": "worksphere-analytics-service",
+            "WORKSPHERE_ANALYTICS_HMAC_KEY_ID": TEST_KEY_ID,
+            "WORKSPHERE_ANALYTICS_HMAC_KEY": TEST_KEY_B64URL,
+            "WORKSPHERE_ANALYTICS_REDIS_URL": secret_redis_url,
+            "WORKSPHERE_ANALYTICS_DATABASE_URL": secret_pg_url,
+        },
+        db_connection_factory=lambda _url, **_tls_options: _FakePgConnection(PingCursor()),
+        redis_client_factory=lambda _url: ReadyRedis(),
+    )
+    assert ok is True
+    assert report["postgres"]["database"] == "neondb"
+    assert report["postgres"]["role"] == "worksphere_app"
+    assert report["postgres"]["role_matches"] is True
+    assert report["postgres"]["auth_schema_usage"] is True
+    assert report["postgres"]["is_current_member_execute"] is True
+    assert report["postgres"]["projects_select"] is True
+    assert report["postgres"]["tasks_select"] is True
+    assert report["postgres"]["server_version"] == "PostgreSQL 18.7"
+    assert report["redis"]["ping"] == "PONG"
+    assert report["dependency_reachability_only"] is True
+    assert report["authenticated_analytics_verified"] is False
+    serialized = _json.dumps(report)
+    assert "supersecretpass" not in serialized
+    assert "redissecretpass" not in serialized
+    assert TEST_KEY_B64URL not in serialized
+
+    # Credential URIs inside driver errors are redacted cleanly
+    def failing_db(_url: str, **_tls_options: str):
+        raise RuntimeError(f"failed connecting to {secret_pg_url}")
+
+    class FailingRedis:
+        def ping(self) -> bool:
+            raise RuntimeError(f"failed connecting to {secret_redis_url}")
+
+    fail_ok, fail_report = run_analytics_preflight(
+        {
+            "WORKSPHERE_ENV": "production",
+            "WORKSPHERE_ANALYTICS_ISSUER": "worksphere-business-api",
+            "WORKSPHERE_ANALYTICS_AUDIENCE": "worksphere-analytics-service",
+            "WORKSPHERE_ANALYTICS_HMAC_KEY_ID": TEST_KEY_ID,
+            "WORKSPHERE_ANALYTICS_HMAC_KEY": TEST_KEY_B64URL,
+            "WORKSPHERE_ANALYTICS_REDIS_URL": secret_redis_url,
+            "WORKSPHERE_ANALYTICS_DATABASE_URL": secret_pg_url,
+        },
+        db_connection_factory=failing_db,
+        redis_client_factory=lambda _url: FailingRedis(),
+    )
+    assert fail_ok is False
+    fail_serialized = _json.dumps(fail_report)
+    assert "supersecretpass" not in fail_serialized
+    assert "redissecretpass" not in fail_serialized
+    assert "<redacted-url>" in fail_serialized
+
+    from worksphere_analytics.api.preflight import sanitize_preflight_error
+
+    kv_sanitized = sanitize_preflight_error(
+        RuntimeError("host=db.example password=mysecretval user:pass2@host token=tokval")
+    )
+    assert "mysecretval" not in kv_sanitized
+    assert "pass2" not in kv_sanitized
+    assert "tokval" not in kv_sanitized
+
+    # Wrong role (e.g. worksphere_authn) or missing 0004/0006 grants fails preflight closed
+    class AuthnCursor(_FakePgCursor):
+        def execute(self, operation: str, parameters=()) -> None:
+            super().execute(operation, parameters)
+            if "database_name" in operation:
+                self._last_rows = [
+                    ("neondb", "worksphere_authn", "PostgreSQL 18.7", True, False, False, False)
+                ]
+
+    authn_ok, authn_report = run_analytics_preflight(
+        {
+            "WORKSPHERE_ENV": "production",
+            "WORKSPHERE_ANALYTICS_ISSUER": "worksphere-business-api",
+            "WORKSPHERE_ANALYTICS_AUDIENCE": "worksphere-analytics-service",
+            "WORKSPHERE_ANALYTICS_HMAC_KEY_ID": TEST_KEY_ID,
+            "WORKSPHERE_ANALYTICS_HMAC_KEY": TEST_KEY_B64URL,
+            "WORKSPHERE_ANALYTICS_REDIS_URL": secret_redis_url,
+            "WORKSPHERE_ANALYTICS_DATABASE_URL": secret_pg_url,
+        },
+        db_connection_factory=lambda _url, **_tls_options: _FakePgConnection(AuthnCursor()),
+        redis_client_factory=lambda _url: ReadyRedis(),
+    )
+    assert authn_ok is False
+    assert authn_report["postgres"]["ok"] is False
+    assert authn_report["postgres"]["role_matches"] is False
+    assert authn_report["postgres"]["projects_select"] is False
+
+    # Owner role (neondb_owner), missing 0004 auth grants, or missing 0006 tasks grant fail closed
+    for role_name, grants in (
+        ("neondb_owner", (True, True, True, True)),
+        ("worksphere_app", (False, True, True, True)),
+        ("worksphere_app", (True, False, True, True)),
+        ("worksphere_app", (True, True, True, False)),
+    ):
+        class MatrixCursor(_FakePgCursor):
+            def __init__(self, r_name: str, g_tuple: tuple[bool, bool, bool, bool]) -> None:
+                super().__init__(is_member=True)
+                self._r_name = r_name
+                self._g_tuple = g_tuple
+
+            def execute(self, operation: str, parameters=()) -> None:
+                super().execute(operation, parameters)
+                if "database_name" in operation:
+                    self._last_rows = [
+                        ("neondb", self._r_name, "PostgreSQL 18.7", *self._g_tuple)
+                    ]
+
+        m_ok, m_report = run_analytics_preflight(
+            {
+                "WORKSPHERE_ENV": "production",
+                "WORKSPHERE_ANALYTICS_ISSUER": "worksphere-business-api",
+                "WORKSPHERE_ANALYTICS_AUDIENCE": "worksphere-analytics-service",
+                "WORKSPHERE_ANALYTICS_HMAC_KEY_ID": TEST_KEY_ID,
+                "WORKSPHERE_ANALYTICS_HMAC_KEY": TEST_KEY_B64URL,
+                "WORKSPHERE_ANALYTICS_REDIS_URL": secret_redis_url,
+                "WORKSPHERE_ANALYTICS_DATABASE_URL": secret_pg_url,
+            },
+            db_connection_factory=lambda _url, rn=role_name, gt=grants, **_tls_options: _FakePgConnection(
+                MatrixCursor(rn, gt)
+            ),
+            redis_client_factory=lambda _url: ReadyRedis(),
+        )
+        assert m_ok is False
+        assert m_report["postgres"]["ok"] is False
+
+    # Liveness stays 200 ok while readiness reports 503 not_ready if Redis is up and PostgreSQL is down
+    partial_app = create_configured_app(
+        prod_cfg,
+        redis_client_factory=lambda _url: ReadyRedis(),
+        db_connection_factory=failing_db,
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=partial_app), base_url="http://testserver"
+    ) as client:
+        assert (await client.get("/api/v1/health")).status_code == 200
+        partial_ready = await client.get("/api/v1/health/ready")
+        assert partial_ready.status_code == 503
+        assert partial_ready.json() == {
+            "status": "not_ready",
+            "service": "worksphere-analytics",
+            "auth_configured": True,
+            "replay_store_ready": True,
+            "repository_ready": False,
+        }
+
+
+@pytest.mark.anyio
+async def test_unexpected_exception_returns_sanitized_500_error_response() -> None:
+    import time
+
+    class ExplodingRepo:
+        def fetch_organization_snapshot(self, organization_id: str, *, session_token_hash: str):
+            raise RuntimeError("postgresql://worksphere_app:secretpass@internal/neondb crashed")
+
+    app = create_app(
+        auth_settings=ServiceAuthSettings(signing_keys={TEST_KEY_ID: TEST_KEY_BYTES}),
+        replay_store=InMemoryNonceReplayStore(),
+        repository=ExplodingRepo(),
+        now_fn=lambda: float(FIXED_NOW),
+    )
+    tok = sign_service_context(
+        key_id=TEST_KEY_ID,
+        signing_key=TEST_KEY_BYTES,
+        actor_user_id=USER_A,
+        organization_id=ORG_A,
+        role="admin",
+        session_token_hash=SESSION_HASH,
+        issued_at=FIXED_NOW,
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://testserver",
+    ) as client:
+        resp = await client.get(
+            "/api/v1/analytics/overview",
+            headers={"Authorization": f"Bearer {tok}"},
+        )
+        assert resp.status_code == 500
+        assert resp.json() == {
+            "code": "INTERNAL_ERROR",
+            "message": "An unexpected analytics error occurred.",
+        }
+        assert "secretpass" not in resp.text

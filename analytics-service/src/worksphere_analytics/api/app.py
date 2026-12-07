@@ -156,6 +156,14 @@ def create_app(
     ) -> JSONResponse:
         return _error_json(422, "INVALID_REQUEST", "Request parameters are invalid.")
 
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(
+        _request: Request, _exc: Exception
+    ) -> JSONResponse:
+        return _error_json(
+            500, "INTERNAL_ERROR", "An unexpected analytics error occurred."
+        )
+
     def require_service_context(
         authorization: Annotated[str | None, Header(alias="Authorization")] = None,
         service_context: Annotated[
@@ -241,8 +249,12 @@ def create_app(
     )
     def readiness_check() -> ReadinessResponse | JSONResponse:
         auth_ok = resolved_auth_settings.is_configured()
-        replay_ok = replay_store is not None
-        repo_ok = repository is not None
+        replay_ping = getattr(replay_store, "ping", None) if replay_store is not None else None
+        replay_ok = (
+            bool(replay_ping()) if callable(replay_ping) else replay_store is not None
+        )
+        repo_ping = getattr(repository, "ping", None) if repository is not None else None
+        repo_ok = bool(repo_ping()) if callable(repo_ping) else repository is not None
         ready = auth_ok and replay_ok and repo_ok
         payload = ReadinessResponse(
             status="ready" if ready else "not_ready",

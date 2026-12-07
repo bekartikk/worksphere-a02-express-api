@@ -55,12 +55,18 @@ test("Dockerfiles run as non-root users, pin major runtime images, and avoid sec
   }
 });
 
-test("compose.yml enforces internal network isolation, auth separation, and matches env.template keys", () => {
+test("compose.yml enforces internal isolation, worker configuration, health contracts, and env.template keys", () => {
   const compose = readRepoFile("infrastructure/docker/compose.yml");
   const envTemplate = readRepoFile("infrastructure/docker/env.template");
+  const analyticsDockerfile = readRepoFile("infrastructure/docker/analytics.Dockerfile");
 
   assert.match(compose, /backend_internal:\s*\r?\n\s*driver:\s*bridge\s*\r?\n\s*internal:\s*true/);
   assert.match(compose, /postgres:17-alpine/);
+  assert.match(compose, /ssl=on/);
+  assert.match(compose, /ssl_cert_file=\/run\/worksphere\/postgres\/server\.crt/);
+  assert.match(compose, /ssl_key_file=\/run\/worksphere\/postgres\/server\.key/);
+  assert.match(compose, /WORKSPHERE_POSTGRES_SERVER_CERT_HOST_PATH:/);
+  assert.match(compose, /WORKSPHERE_POSTGRES_SERVER_KEY_HOST_PATH:/);
   assert.match(compose, /redis:7-alpine/);
   // Auth service must never receive business DB URL or analytics signing keys in compose
   const authBlock = compose.split(/analytics:/)[0].split(/auth:/)[1];
@@ -77,12 +83,31 @@ test("compose.yml enforces internal network isolation, auth separation, and matc
     "WORKSPHERE_ANALYTICS_HMAC_KEY",
     "WORKSPHERE_ANALYTICS_REDIS_URL",
     "WORKSPHERE_ANALYTICS_DATABASE_URL",
-    "WORKSPHERE_REDIS_URL"
+    "WORKSPHERE_WORKER_ENV",
+    "WORKSPHERE_WORKER_DATABASE_URL",
+    "WORKSPHERE_WORKER_REDIS_URL"
   ];
   for (const key of requiredTemplateKeys) {
     assert.match(envTemplate, new RegExp(`^${key}=`, "m"), `env.template missing ${key}`);
   }
   assert.doesNotMatch(envTemplate, /localhost:\d+.*prod/i);
-  assert.match(compose, /WORKSPHERE_REDIS_URL:\s*\$\{WORKSPHERE_REDIS_URL:\?Set authenticated worker Redis URL\}/);
-  assert.doesNotMatch(compose, /WORKSPHERE_REDIS_URL:\s*\$\{[^}]*:-/);
+  const workerBlock = compose.split(/workers:/)[1];
+  assert.match(workerBlock, /WORKSPHERE_WORKER_ENV:\s*\$\{WORKSPHERE_WORKER_ENV:-production\}/);
+  assert.match(workerBlock, /WORKSPHERE_WORKER_DATABASE_URL:\s*\$\{WORKSPHERE_WORKER_DATABASE_URL:\?Set least-privilege worksphere_worker connection URI\}/);
+  assert.match(workerBlock, /WORKSPHERE_WORKER_REDIS_URL:\s*\$\{WORKSPHERE_WORKER_REDIS_URL:\?Set authenticated worker Redis URL\}/);
+  assert.match(workerBlock, /WORKSPHERE_WORKER_DATABASE_CA_CERT_PATH:/);
+  assert.match(workerBlock, /WORKSPHERE_POSTGRES_CA_BUNDLE_HOST_PATH:/);
+  assert.match(workerBlock, /create_host_path:\s*false/);
+  assert.match(workerBlock, /rejectUnauthorized|read_only:\s*true/);
+  assert.match(envTemplate, /^WORKSPHERE_ANALYTICS_DATABASE_CA_CERT_PATH=/m);
+  assert.match(envTemplate, /^WORKSPHERE_WORKER_DATABASE_CA_CERT_PATH=/m);
+  assert.match(envTemplate, /^WORKSPHERE_POSTGRES_CA_BUNDLE_HOST_PATH=/m);
+  assert.match(envTemplate, /^WORKSPHERE_POSTGRES_SERVER_CERT_HOST_PATH=/m);
+  assert.match(envTemplate, /^WORKSPHERE_POSTGRES_SERVER_KEY_HOST_PATH=/m);
+  assert.doesNotMatch(envTemplate, /sslmode=require/);
+  assert.doesNotMatch(workerBlock, /WORKSPHERE_REDIS_URL:/);
+  assert.match(compose, /127\.0\.0\.1:8000\/api\/v1\/health\/ready/);
+  assert.match(compose, /127\.0\.0\.1:4000\/api\/v1\/health\/ready/);
+  assert.match(analyticsDockerfile, /127\.0\.0\.1:\{port\}\/api\/v1\/health/);
+  assert.doesNotMatch(analyticsDockerfile, /127\.0\.0\.1:\{port\}\/api\/v1\/health\/ready/);
 });

@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import base64
 import binascii
+import importlib
 import os
 import re
 from dataclasses import dataclass
-from typing import Mapping
+from typing import Any, Callable, Mapping
 
 from fastapi import FastAPI
 
 from .app import create_app
 from .auth import KEY_ID_PATTERN, InMemoryNonceReplayStore, NonceReplayStore, ServiceAuthSettings
+from .postgres_repository import DbConnection, PostgresAnalyticsRepository
+from .postgres_tls import verified_psycopg_options
+from .redis_replay import RedisAtomicClient, RedisNonceReplayStore
 from .repository import AnalyticsRepository, InMemoryAnalyticsRepository
 
 SUPPORTED_ENVS = frozenset({"development", "test", "production"})
@@ -51,6 +55,8 @@ class AnalyticsRuntimeConfig:
     redis_url: str | None
     database_url: str | None
     allow_test_inmemory: bool
+    db_statement_timeout_ms: int = 5000
+    database_ca_cert_path: str | None = None
 
 
 def load_runtime_config(environ: Mapping[str, str] | None = None) -> AnalyticsRuntimeConfig:
@@ -99,7 +105,23 @@ def load_runtime_config(environ: Mapping[str, str] | None = None) -> AnalyticsRu
 
     redis_url = source.get("WORKSPHERE_ANALYTICS_REDIS_URL", "").strip() or None
     database_url = source.get("WORKSPHERE_ANALYTICS_DATABASE_URL", "").strip() or None
+    database_ca_cert_path = source.get("WORKSPHERE_ANALYTICS_DATABASE_CA_CERT_PATH", "").strip() or None
+    if database_ca_cert_path and not os.path.isabs(database_ca_cert_path):
+        raise AnalyticsConfigurationError(
+            "WORKSPHERE_ANALYTICS_DATABASE_CA_CERT_PATH must be an absolute path."
+        )
     allow_test_inmemory = source.get("WORKSPHERE_ANALYTICS_ALLOW_TEST_INMEMORY", "").strip() == "1"
+
+    raw_stmt_timeout = source.get("WORKSPHERE_ANALYTICS_DB_STATEMENT_TIMEOUT_MS", "5000").strip()
+    if not raw_stmt_timeout.isdigit():
+        raise AnalyticsConfigurationError(
+            "WORKSPHERE_ANALYTICS_DB_STATEMENT_TIMEOUT_MS must be an integer between 100 and 60000."
+        )
+    db_statement_timeout_ms = int(raw_stmt_timeout)
+    if db_statement_timeout_ms < 100 or db_statement_timeout_ms > 60_000:
+        raise AnalyticsConfigurationError(
+            "WORKSPHERE_ANALYTICS_DB_STATEMENT_TIMEOUT_MS must be between 100 and 60000."
+        )
 
     if allow_test_inmemory and env_name != "test":
         raise AnalyticsConfigurationError(
@@ -130,6 +152,68 @@ def load_runtime_config(environ: Mapping[str, str] | None = None) -> AnalyticsRu
         redis_url=redis_url,
         database_url=database_url,
         allow_test_inmemory=allow_test_inmemory,
+        db_statement_timeout_ms=db_statement_timeout_ms,
+        database_ca_cert_path=database_ca_cert_path,
+    )
+
+
+def build_redis_replay_store(
+    redis_url: str,
+    *,
+    client_factory: Callable[[str], RedisAtomicClient] | None = None,
+) -> RedisNonceReplayStore:
+    """Construct a RedisNonceReplayStore from a validated Redis URL or injected factory."""
+    if not redis_url.startswith(("redis://", "rediss://")):
+        raise AnalyticsConfigurationError(
+            "WORKSPHERE_ANALYTICS_REDIS_URL must use redis:// or rediss://."
+        )
+    if client_factory is not None:
+        return RedisNonceReplayStore(client=client_factory(redis_url))
+    try:
+        redis_module = importlib.import_module("redis")
+    except ImportError as exc:
+        raise AnalyticsConfigurationError(
+            "Production Redis replay protection requires the 'redis' package (>=5.0.0) "
+            "or an explicit NonceReplayStore."
+        ) from exc
+    return RedisNonceReplayStore(
+        client=redis_module.Redis.from_url(
+            redis_url,
+            socket_connect_timeout=2.0,
+            socket_timeout=2.0,
+        )
+    )
+
+
+def build_postgres_analytics_repository(
+    database_url: str,
+    *,
+    connection_factory: Callable[..., DbConnection] | None = None,
+    statement_timeout_ms: int = 5000,
+    ca_cert_path: str | None = None,
+) -> PostgresAnalyticsRepository:
+    """Construct a PostgresAnalyticsRepository from a validated PostgreSQL URL or injected factory."""
+    try:
+        tls_options = verified_psycopg_options(database_url, ca_cert_path)
+    except ValueError as exc:
+        raise AnalyticsConfigurationError(str(exc)) from None
+    if connection_factory is not None:
+        return PostgresAnalyticsRepository(
+            connection_factory=lambda: connection_factory(database_url, **tls_options),
+            statement_timeout_ms=statement_timeout_ms,
+        )
+    try:
+        psycopg_module = importlib.import_module("psycopg")
+    except ImportError as exc:
+        raise AnalyticsConfigurationError(
+            "Production PostgreSQL analytics reads require the 'psycopg' package (>=3.1.0) "
+            "or an explicit AnalyticsRepository."
+        ) from exc
+    return PostgresAnalyticsRepository(
+        connection_factory=lambda: psycopg_module.connect(
+            database_url, connect_timeout=5, **tls_options
+        ),
+        statement_timeout_ms=statement_timeout_ms,
     )
 
 
@@ -138,6 +222,8 @@ def create_configured_app(
     *,
     replay_store: NonceReplayStore | None = None,
     repository: AnalyticsRepository | None = None,
+    redis_client_factory: Callable[[str], RedisAtomicClient] | None = None,
+    db_connection_factory: Callable[[str], DbConnection] | None = None,
 ) -> FastAPI:
     """Create the FastAPI application without silently falling back to insecure production stores."""
     resolved_replay = replay_store
@@ -148,6 +234,19 @@ def create_configured_app(
             resolved_replay = InMemoryNonceReplayStore()
         if resolved_repo is None:
             resolved_repo = InMemoryAnalyticsRepository()
+
+    if resolved_replay is None and config.redis_url:
+        resolved_replay = build_redis_replay_store(
+            config.redis_url,
+            client_factory=redis_client_factory,
+        )
+    if resolved_repo is None and config.database_url:
+        resolved_repo = build_postgres_analytics_repository(
+            config.database_url,
+            connection_factory=db_connection_factory,
+            statement_timeout_ms=config.db_statement_timeout_ms,
+            ca_cert_path=config.database_ca_cert_path,
+        )
 
     if config.env == "production":
         if resolved_replay is None:

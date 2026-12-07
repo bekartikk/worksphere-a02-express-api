@@ -225,3 +225,118 @@ test("worker pinned HTTPS webhook sender prevents second DNS lookup, guards sock
     (err) => err.code === "SSRF_TARGET_BLOCKED" && err.retryable === false
   );
 });
+
+test("createSignedWebhookSender propagates caller AbortSignal to abort an in-flight pinned HTTPS request", async () => {
+  const { EventEmitter } = await import("node:events");
+  const { dispatchValidatedJob } = await import("../src/index.js");
+  let signalObserved = false;
+  let abortedInRequest = false;
+  let requestDestroyed = false;
+
+  const sender = createSignedWebhookSender({
+    resolveWebhookConfig: async () => ({
+      id: webhookId,
+      organizationId: orgA,
+      status: "active",
+      targetUrl: "https://hooks.public-partner.example/hook",
+      signingSecret: secret
+    }),
+    lookupFn: async () => [{ address: "93.184.216.34", family: 4 }],
+    httpsRequestImpl: (_url, options, _onResponse) => {
+      signalObserved = Boolean(options.signal);
+      const req = new EventEmitter();
+      req.write = () => {};
+      req.destroy = (err) => {
+        requestDestroyed = true;
+        queueMicrotask(() => req.emit("error", err ?? new Error("aborted")));
+      };
+      req.end = () => {
+        const socket = new EventEmitter();
+        socket.remoteAddress = "93.184.216.34";
+        req.emit("socket", socket);
+        options.signal?.addEventListener("abort", () => {
+          abortedInRequest = true;
+          req.destroy(options.signal.reason);
+        }, { once: true });
+      };
+      return req;
+    },
+    nowSecondsFn: () => 1_764_800_000,
+    timeoutMs: 5000
+  });
+
+  const handlers = createJobHandlers({
+    timeoutMs: 50,
+    webhookSender: sender
+  });
+
+  await assert.rejects(
+    () => dispatchValidatedJob({
+      jobType: "webhook.delivery",
+      organizationId: orgA,
+      idempotencyKey: "webhook-abort-1",
+      payload: {
+        organizationId: orgA,
+        webhookId,
+        deliveryId: deliveryId1,
+        targetOrigin: "https://hooks.public-partner.example",
+        eventType: "task.assigned",
+        body: { taskId: "t-abort" }
+      }
+    }, handlers),
+    (err) => err.code === "WEBHOOK_DELIVERY_TIMEOUT" && err.retryable === true && err.cancellationRequested === true
+  );
+  assert.equal(signalObserved, true);
+  assert.equal(abortedInRequest, true);
+  assert.equal(requestDestroyed, true);
+});
+
+test("A08 webhook SSRF blocks IPv4-mapped IPv6, CGNAT, ULA, and classifies 400 vs 429 without leaking signing secrets", async () => {
+  const { isPrivateOrReservedIp } = await import("../src/index.js");
+
+  for (const blockedIp of [
+    "127.0.0.1",
+    "10.0.0.1",
+    "100.64.0.1",
+    "169.254.169.254",
+    "172.16.0.1",
+    "192.168.1.1",
+    "::1",
+    "::ffff:127.0.0.1",
+    "::ffff:7f00:1",
+    "fc00::1",
+    "fe80::1"
+  ]) {
+    assert.equal(isPrivateOrReservedIp(blockedIp), true, `Expected ${blockedIp} to be blocked`);
+  }
+  assert.equal(isPrivateOrReservedIp("93.184.216.34"), false);
+
+  for (const [statusCode, expectedRetryable] of [[400, false], [404, false], [429, true], [408, true]]) {
+    const sender = createSignedWebhookSender({
+      resolveWebhookConfig: async () => ({
+        id: webhookId,
+        organizationId: orgA,
+        status: "active",
+        targetUrl: "https://hooks.public-partner.example/hook",
+        signingSecret: secret
+      }),
+      lookupFn: async () => [{ address: "93.184.216.34", family: 4 }],
+      fetchImpl: async () => new Response("status-err", { status: statusCode }),
+      nowSecondsFn: () => 1_764_800_000
+    });
+    await assert.rejects(
+      () => sender({
+        organizationId: orgA,
+        webhookId,
+        deliveryId: deliveryId1,
+        targetOrigin: "https://hooks.public-partner.example",
+        eventType: "task.assigned",
+        body: { taskId: "t-status" }
+      }),
+      (err) =>
+        err.code === `UPSTREAM_HTTP_${statusCode}` &&
+        err.retryable === expectedRetryable &&
+        !String(err.message).includes(secret)
+    );
+  }
+});

@@ -43,7 +43,7 @@ The 19 rows below enumerate the A01 implementation requirements from the supplie
 | 16 | Provide assessment-specific documentation. | `frontend/README.md`; `docs/ASSESSMENT_TRACKER.md`; this crosswalk | Documentation inspection | A01 evidence README and dated test records | **COMPLETE** | This crosswalk records the source/test/evidence map and limitations. |
 | 17 | Document demonstrable setup and usage. | `frontend/README.md` | E2E runner and app route tests | README walkthrough plus passing local E2E run | **COMPLETE** | Demonstration uses local mock API; live backend setup is distinguished. |
 | 18 | Provide test evidence. | `frontend/test/`; `frontend/e2e/auth.spec.ts`; `docs/assessment-01/evidence/2026-12-02-a01-final-review/` | Unit, E2E, type, lint, build | Logs and 29 screenshots | **COMPLETE** | Failed preliminary attempts remain separately named and are not counted as passes. |
-| 19 | Provide meaningful GitHub submission history. | Local Git history | Not applicable | `a7a98fb041c608b9ddef85aca5022fdfc8590f25` (dependency baseline); `d38c9686488aadb614d4f7641e15b536a20fca10` (A01 frontend) | **PARTIAL** | Both commits exist in local history. Remote publication was not checked; the final documentation corrections in this working tree are not part of those commits. |
+| 19 | Provide meaningful GitHub submission history. | GitHub `main` and local Git history | Not applicable | `a7a98fb041c608b9ddef85aca5022fdfc8590f25` (dependency baseline); `d38c9686488aadb614d4f7641e15b536a20fca10` (A01 frontend); both are ancestors of published `main` at `0ba3a4b41b64a2b519936ba89c8ce81ebb8ae700` | **COMPLETE** | The two A01 commits are published. Later documentation corrections in this working tree remain uncommitted and are not represented by those commits. |
 
 ## C. Acceptance criteria
 
@@ -59,7 +59,7 @@ The 19 rows below enumerate the A01 implementation requirements from the supplie
 
 | Official evidence/deliverable | References | Status | Explanation / remaining action |
 |---|---|---|---|
-| Committed source with meaningful history. | Local Git history | **PARTIAL** | The dependency baseline and A01 frontend commits exist locally (hashes listed in item 19). Remote publication was not checked, and these final documentation corrections remain uncommitted. |
+| Committed source with meaningful history. | GitHub `main` ancestry | **COMPLETE** | The dependency baseline and A01 frontend commits are published on `main` (hashes listed in item 19). Later documentation corrections remain uncommitted. |
 | Assessment README. | `frontend/README.md`; `docs/assessment-01/A01_OFFICIAL_CROSSWALK.md` | **COMPLETE** | Setup, architecture, auth flow, test commands, role model and limitations are documented. |
 | Test files and captured test results. | `frontend/test/`, `frontend/e2e/auth.spec.ts`, dated evidence logs | **COMPLETE** | Passing and failed runs are distinguished. |
 | Demonstration evidence such as screenshots, recording, logs, or a live URL. | `docs/assessment-01/evidence/2026-12-02-a01-final-review/run-2026-12-02T06-19-48-683Z-34340/`; logs; tracker’s live-auth record | **COMPLETE** | 29 screenshots and logs exist. Screenshots are mock-backed and show development UI; live auth evidence is separately identified as manual evidence. |
@@ -78,7 +78,7 @@ The backend-enforced behavior evidenced for A01 is limited to supported operatio
 - E2E used a local mock API and Next.js development server; screenshots contain mock data and development UI. No live backend or database was contacted by that run.
 - Manual browser authentication was recorded on 2026-12-01 against local `worksphere_local_test`: registration/session, logout, login, authenticated and unauthenticated `/api/v1/auth/me`, and logged-out `/workspace` redirect. This does not verify organization creation, invitations, membership management, project/task behavior, or general tenant isolation.
 - Accessibility checks on 2026-12-01 are historical spot checks. Separately, the learner reported limited manual passes on 2026-12-02; these were not independently observed and no screenshots or recordings were supplied. The Codex-run Chrome attempt on 2026-12-02 remains a separate event: it did not reach the app and returned `ERR_CONNECTION_TIMED_OUT`. The reported results do not cover every role or route and do not establish full WCAG conformance.
-- The A01 dependency baseline and frontend implementation commits exist in local history: `a7a98fb041c608b9ddef85aca5022fdfc8590f25` and `d38c9686488aadb614d4f7641e15b536a20fca10`. Remote publication was not checked. Documentation corrections made after those commits remain uncommitted.
+- The A01 dependency baseline and frontend implementation commits are published on GitHub `main`: `a7a98fb041c608b9ddef85aca5022fdfc8590f25` and `d38c9686488aadb614d4f7641e15b536a20fca10`, both ancestors of `0ba3a4b41b64a2b519936ba89c8ce81ebb8ae700`. Documentation corrections made after those commits remain uncommitted.
 
 ## Remaining acceptance actions
 
@@ -187,4 +187,4 @@ The complete user-reported results are recorded in `manual-accessibility-results
 
 The screenshots are supporting visual evidence only. They do not independently prove that Windows Narrator announced content or state changes. These reported checks do not constitute a complete WCAG audit or independently verified accessibility conformance.
 
-**Verdict: A01 remains PARTIAL (not yet complete for submission).** Local A01 commits exist, and the learner supplied a dated December 4 record of keyboard, Windows Narrator, 200% zoom, and responsive navigation checks supported by five screenshots in `evidence/2026-12-04-a01-manual-accessibility/`. However, the results are user-reported and were not independently witnessed, the screenshots do not prove screen-reader announcements or complete WCAG conformance, the learner must still demonstrate and explain the design, and remote publication has not been verified.
+**Verdict: A01 remains PARTIAL (not yet complete for submission).** Both A01 commits are published on GitHub `main`. The learner supplied a dated December 4 record of keyboard, Windows Narrator, 200% zoom, and responsive navigation checks supported by five screenshots in `evidence/2026-12-04-a01-manual-accessibility/`. However, the results are user-reported and were not independently witnessed, the screenshots do not prove screen-reader announcements or complete WCAG conformance, and the learner must still demonstrate and explain the design.

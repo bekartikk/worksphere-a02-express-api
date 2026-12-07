@@ -260,9 +260,9 @@ The mock API (`frontend/e2e/mock-api-server.mjs`) provides pre-configured test a
 
 ## Accessibility verification
 
-The automated browser suite checks semantic landmarks, labelled fields, validation announcements and focus, keyboard-operable navigation, focus outlines, role navigation, organization selection, and layout fit at mobile (375px), tablet (768px), and desktop (1440px) widths. These checks do not establish full WCAG conformance. Manual screen-reader and 200% zoom/reflow evidence remains pending.
+The automated browser suite checks semantic landmarks, labelled fields, validation announcements and focus, keyboard-operable navigation, focus outlines, role navigation, organization selection, and layout fit at mobile (375px), tablet (768px), and desktop (1440px) widths. These checks do not establish full WCAG conformance. Learner-reported manual checks are documented separately and were not independently witnessed.
 
-The 2026-12-02 verification run used Node.js 20.18.0 and npm 10.8.2 in the available isolated Windows process; a subsequent 2026-12-04 verification pass recorded `22/22` unit tests, `54/54` mock-backed Playwright E2E passes, lint, build, DOM accessibility metrics, and `14` mock-backed screenshots under Node.js `v22.23.5` / npm `10.9.9` (see [`../docs/assessment-01/evidence/2026-12-04-a01-remaining-evidence/README.md`](../docs/assessment-01/evidence/2026-12-04-a01-remaining-evidence/README.md)). Manual screen-reader and 200% zoom/reflow verification remain pending.
+The 2026-12-02 verification run used Node.js 20.18.0 and npm 10.8.2 in the available isolated Windows process; a subsequent 2026-12-04 evidence README reports `22/22` unit tests, `54/54` mock-backed Playwright E2E passes, lint, build, DOM accessibility metrics, and `14` mock-backed screenshots under Node.js `v22.23.5` / npm `10.9.9` (see [`../docs/assessment-01/evidence/2026-12-04-a01-remaining-evidence/README.md`](../docs/assessment-01/evidence/2026-12-04-a01-remaining-evidence/README.md)). The raw Playwright output log for that reported 54-pass run was not located; the captured 2026-12-02 log records `53/53` mock-backed passes. The linked evidence includes learner-reported manual screen-reader and 200% zoom/reflow checks; independent witnessing and full WCAG evaluation remain pending.
 
 ## Known backend & verification limitations
 

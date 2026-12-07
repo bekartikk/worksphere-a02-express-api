@@ -124,4 +124,10 @@ export class PostgresOutboxStore {
     assertUpdated(result, "recording an acknowledgement error");
     return true;
   }
+
+  async close() {
+    if (typeof this._pool.end === "function") {
+      await this._pool.end();
+    }
+  }
 }

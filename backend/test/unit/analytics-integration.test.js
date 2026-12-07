@@ -122,6 +122,7 @@ test("Express forwards authorized organization analytics with valid HMAC-SHA256 
     assert.equal(res.status, 200);
     assert.equal(res.body.organization_id, orgA);
     assert.equal(captured.length, 1);
+    assert.equal(captured[0].init.redirect, "error");
 
     const authHeader = captured[0].init.headers.Authorization;
     assert.ok(authHeader.startsWith("Bearer "));
@@ -292,5 +293,35 @@ test("Express sanitizes signing config errors, timeouts, malformed payloads, and
     const res = await requestJson(baseUrl, `/api/v1/organizations/${orgA}/analytics/overview`, { headers: { Cookie: cookieHeader } });
     assert.equal(res.status, 503);
     assert.ok(!JSON.stringify(res.body).includes("secret postgres stack"));
+  });
+});
+
+test("analytics gateway bounds response-body parsing by the same request deadline", async () => {
+  const { createBusinessApp } = await importBusinessAppModule();
+  let requestSignal;
+  const analyticsClient = createAnalyticsServiceClient({
+    origin: "http://127.0.0.1:8000",
+    nodeEnv: "test",
+    keyId: testKeyId,
+    signingKey: testKeyBase64Url,
+    timeoutMs: 100,
+    fetchImpl: async (_url, init) => {
+      requestSignal = init.signal;
+      return {
+        status: 200,
+        ok: true,
+        json: () => new Promise(() => {})
+      };
+    }
+  });
+
+  const app = createBusinessApp({ pool: createFakePool({ role: "admin" }), nodeEnv: "test", analyticsClient });
+  await withServer(app, async (baseUrl) => {
+    const res = await requestJson(baseUrl, `/api/v1/organizations/${orgA}/analytics/overview`, {
+      headers: { Cookie: cookieHeader }
+    });
+    assert.equal(res.status, 504);
+    assert.equal(res.body.error.code, "ANALYTICS_TIMEOUT");
+    assert.ok(requestSignal?.aborted);
   });
 });

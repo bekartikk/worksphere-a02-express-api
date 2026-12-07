@@ -2,12 +2,32 @@ services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/run/worksphere/postgres/server.crt
+      - -c
+      - ssl_key_file=/run/worksphere/postgres/server.key
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-worksphere}
       POSTGRES_USER: ${POSTGRES_USER:-worksphere_migrator}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in scoped environment}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - type: bind
+        source: ${WORKSPHERE_POSTGRES_SERVER_CERT_HOST_PATH:?Set PostgreSQL TLS server certificate path}
+        target: /run/worksphere/postgres/server.crt
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${WORKSPHERE_POSTGRES_SERVER_KEY_HOST_PATH:?Set PostgreSQL TLS server private-key path}
+        target: /run/worksphere/postgres/server.key
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-worksphere_migrator} -d $${POSTGRES_DB:-worksphere}"]
       interval: 10s
@@ -44,6 +64,7 @@ services:
       AUTH_API_PORT: "4100"
       CORS_ORIGINS: ${CORS_ORIGINS:?Set exact allowed origin list}
       WORKSPHERE_AUTH_DATABASE_URL: ${WORKSPHERE_AUTH_DATABASE_URL:?Set least-privilege worksphere_authn connection URI}
+      WORKSPHERE_AUTH_DATABASE_CA_CERT_PATH: ${WORKSPHERE_AUTH_DATABASE_CA_CERT_PATH:-}
       WORKSPHERE_AUTH_TICKET_KEY: ${WORKSPHERE_AUTH_TICKET_KEY:?Set 32-byte base64url auth ticket key}
       WORKSPHERE_AUTH_TICKET_KEY_ID: ${WORKSPHERE_AUTH_TICKET_KEY_ID:?Set auth ticket key id}
       WORKSPHERE_AUTH_ENVIRONMENT_ID: ${WORKSPHERE_AUTH_ENVIRONMENT_ID:?Set unique environment id}
@@ -52,6 +73,13 @@ services:
       WORKSPHERE_AUTH_BIND_ADDRESS: ${WORKSPHERE_AUTH_BIND_ADDRESS:?Set private container bind IP}
       WORKSPHERE_AUTH_TRUSTED_GATEWAY_ADDRESSES: ${WORKSPHERE_AUTH_TRUSTED_GATEWAY_ADDRESSES:?Set exact private backend gateway IPs}
       WORKSPHERE_AUTH_REFRESH_TOKENS: ${WORKSPHERE_AUTH_REFRESH_TOKENS:-0}
+    volumes:
+      - type: bind
+        source: ${WORKSPHERE_POSTGRES_CA_BUNDLE_HOST_PATH:?Set trusted PostgreSQL CA bundle host path}
+        target: /run/worksphere/postgres/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD", "node", "-e", "const net=require('node:net');const s=net.connect(4100, process.env.WORKSPHERE_AUTH_BIND_ADDRESS || '127.0.0.1',()=>{s.end();process.exit(0)});s.on('error',()=>process.exit(1));"]
       interval: 15s
@@ -80,11 +108,20 @@ services:
       WORKSPHERE_ANALYTICS_HMAC_KEY: ${ANALYTICS_SERVICE_HMAC_KEY:?Set 32-byte base64url analytics HMAC key}
       WORKSPHERE_ANALYTICS_REDIS_URL: ${WORKSPHERE_ANALYTICS_REDIS_URL:?Set Redis URL}
       WORKSPHERE_ANALYTICS_DATABASE_URL: ${WORKSPHERE_ANALYTICS_DATABASE_URL:?Set read-only PostgreSQL URL}
+      WORKSPHERE_ANALYTICS_DATABASE_CA_CERT_PATH: ${WORKSPHERE_ANALYTICS_DATABASE_CA_CERT_PATH:-}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      # Compose uses dependency readiness; the image HEALTHCHECK remains liveness.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3)"]
       interval: 15s
       timeout: 5s
       retries: 5
+    volumes:
+      - type: bind
+        source: ${WORKSPHERE_POSTGRES_CA_BUNDLE_HOST_PATH:?Set trusted PostgreSQL CA bundle host path}
+        target: /run/worksphere/postgres/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - backend_internal
 
@@ -100,11 +137,12 @@ services:
       auth:
         condition: service_healthy
       analytics:
-        condition: service_started
+        condition: service_healthy
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       API_PORT: "4000"
       DATABASE_URL: ${DATABASE_URL:?Set least-privilege worksphere_app connection URI}
+      WORKSPHERE_DATABASE_CA_CERT_PATH: ${WORKSPHERE_DATABASE_CA_CERT_PATH:-}
       CORS_ORIGINS: ${CORS_ORIGINS:?Set exact allowed origin list}
       AUTH_SERVICE_ORIGIN: ${AUTH_SERVICE_ORIGIN:?Set isolated auth service HTTPS origin}
       ANALYTICS_SERVICE_ORIGIN: ${ANALYTICS_SERVICE_ORIGIN:?Set isolated analytics service HTTPS origin}
@@ -115,10 +153,18 @@ services:
     ports:
       - "127.0.0.1:4000:4000"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      # Gate frontend startup on backend dependencies; Dockerfile probes liveness by default.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 5
+    volumes:
+      - type: bind
+        source: ${WORKSPHERE_POSTGRES_CA_BUNDLE_HOST_PATH:?Set trusted PostgreSQL CA bundle host path}
+        target: /run/worksphere/postgres/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - edge_net
       - backend_internal
@@ -155,8 +201,17 @@ services:
       redis:
         condition: service_healthy
     environment:
-      NODE_ENV: ${NODE_ENV:-production}
-      WORKSPHERE_REDIS_URL: ${WORKSPHERE_REDIS_URL:?Set authenticated worker Redis URL}
+      WORKSPHERE_WORKER_ENV: ${WORKSPHERE_WORKER_ENV:-production}
+      WORKSPHERE_WORKER_DATABASE_URL: ${WORKSPHERE_WORKER_DATABASE_URL:?Set least-privilege worksphere_worker connection URI}
+      WORKSPHERE_WORKER_DATABASE_CA_CERT_PATH: ${WORKSPHERE_WORKER_DATABASE_CA_CERT_PATH:-}
+      WORKSPHERE_WORKER_REDIS_URL: ${WORKSPHERE_WORKER_REDIS_URL:?Set authenticated worker Redis URL}
+    volumes:
+      - type: bind
+        source: ${WORKSPHERE_POSTGRES_CA_BUNDLE_HOST_PATH:?Set trusted PostgreSQL CA bundle host path}
+        target: /run/worksphere/postgres/ca.crt
+        read_only: true
+        bind:
+          create_host_path: false
     networks:
       - backend_internal
 

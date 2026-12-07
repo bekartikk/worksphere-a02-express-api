@@ -1,0 +1,1057 @@
+{
+  "manifest": [
+    {
+      "file": "screenshots/01-login-validation.png",
+      "route": "/login",
+      "role": "unauthenticated",
+      "mode": "mock-backed",
+      "notes": "Shows validation summary role=alert and email focus"
+    },
+    {
+      "file": "screenshots/02-register.png",
+      "route": "/register",
+      "role": "unauthenticated",
+      "mode": "mock-backed",
+      "notes": "Registration form with accessible labels"
+    },
+    {
+      "file": "screenshots/03-admin-workspace.png",
+      "route": "/workspace",
+      "role": "admin",
+      "mode": "mock-backed",
+      "notes": "Organization Admin workspace shell"
+    },
+    {
+      "file": "screenshots/04-manager-workspace.png",
+      "route": "/workspace",
+      "role": "manager",
+      "mode": "mock-backed",
+      "notes": "Displays Project Manager role badge"
+    },
+    {
+      "file": "screenshots/05-member-workspace.png",
+      "route": "/workspace",
+      "role": "member",
+      "mode": "mock-backed",
+      "notes": "Member workspace with simplified navigation"
+    },
+    {
+      "file": "screenshots/06-platform-admin-workspace.png",
+      "route": "/platform",
+      "role": "platform_admin",
+      "mode": "mock-backed",
+      "notes": "Platform Admin isolation view"
+    },
+    {
+      "file": "screenshots/07-organization-switching.png",
+      "route": "/workspace?organizationId=organization-second",
+      "role": "multi-org (owner/admin)",
+      "mode": "mock-backed",
+      "notes": "Organization switched to Second Demo Organization"
+    },
+    {
+      "file": "screenshots/08-projects-workspace.png",
+      "route": "/workspace/projects",
+      "role": "owner",
+      "mode": "mock-backed",
+      "notes": "Projects list and creation controls"
+    },
+    {
+      "file": "screenshots/09-tasks-workspace.png",
+      "route": "/workspace/tasks",
+      "role": "owner",
+      "mode": "mock-backed",
+      "notes": "Tasks view, status/priority/assignment, comments & activity"
+    },
+    {
+      "file": "screenshots/10-members-workspace.png",
+      "route": "/workspace/members",
+      "role": "owner",
+      "mode": "mock-backed",
+      "notes": "Restricted organization member roster"
+    },
+    {
+      "file": "screenshots/11-teams-workspace.png",
+      "route": "/workspace/teams",
+      "role": "owner",
+      "mode": "mock-backed",
+      "notes": "Teams list, create form, and member management"
+    },
+    {
+      "file": "screenshots/12-invitations-workspace.png",
+      "route": "/workspace/invitations",
+      "role": "owner",
+      "mode": "mock-backed",
+      "notes": "Invitation form and table"
+    },
+    {
+      "file": "screenshots/13-reports-unavailable-state.png",
+      "route": "/workspace/reports",
+      "role": "owner",
+      "mode": "mock-backed",
+      "notes": "Explicit 503 analytics unavailable state with no fabricated metrics"
+    },
+    {
+      "file": "screenshots/14-mobile-workspace-375px.png",
+      "route": "/workspace (375px)",
+      "role": "owner",
+      "mode": "mock-backed",
+      "notes": "375x812 mobile layout with navigation disclosure toggled open"
+    }
+  ],
+  "accessibilityRecords": [
+    {
+      "date": "2026-12-04",
+      "route": "/login",
+      "role": "unauthenticated",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Welcome back"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 2,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 6,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "input",
+          "text": "password",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign in",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Create an account",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "input",
+          "text": "email",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "input",
+          "text": "password",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/register",
+      "role": "unauthenticated",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Create your account"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 3,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 6,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "input",
+          "text": "name",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "input",
+          "text": "email",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "input",
+          "text": "password",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Create account",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Sign in",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace",
+      "role": "admin",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Welcome, Alex Admin"
+          },
+          {
+            "level": 2,
+            "text": "Organization admin overview"
+          },
+          {
+            "level": 3,
+            "text": "Organization administration"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 0,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Alex AdminAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Members",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace",
+      "role": "manager",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Welcome, Morgan Manager"
+          },
+          {
+            "level": 2,
+            "text": "Project manager overview"
+          },
+          {
+            "level": 3,
+            "text": "Projects and tasks"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 0,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Morgan ManagerAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Teams",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace",
+      "role": "member",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Welcome, Mina Member"
+          },
+          {
+            "level": 2,
+            "text": "Member overview"
+          },
+          {
+            "level": 3,
+            "text": "Your assigned work"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 0,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Mina MemberAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "My tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Teams",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/platform",
+      "role": "platform_admin",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Platform overview"
+          },
+          {
+            "level": 2,
+            "text": "Platform operations"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 0,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 5,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Parker PlatformAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Organization workspace",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace?organizationId=organization-second",
+      "role": "admin (switched)",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Welcome, Casey Multi Org"
+          },
+          {
+            "level": 2,
+            "text": "Organization admin overview"
+          },
+          {
+            "level": 3,
+            "text": "Organization administration"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 1,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Casey Multi OrgAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "select",
+          "text": "First Demo OrganizationSecond Demo ",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Switch organization",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace/projects",
+      "role": "owner",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Orion Demo Organization projects"
+          },
+          {
+            "level": 2,
+            "text": "Create project"
+          },
+          {
+            "level": 2,
+            "text": "Active projects (1)"
+          },
+          {
+            "level": 2,
+            "text": "Project detail"
+          },
+          {
+            "level": 3,
+            "text": "Milestones (1)"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 6,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Avery OwnerAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Members",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace/tasks",
+      "role": "owner",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Orion Demo Organization tasks"
+          },
+          {
+            "level": 2,
+            "text": "Create task"
+          },
+          {
+            "level": 2,
+            "text": "Task list (1)"
+          },
+          {
+            "level": 2,
+            "text": "Comments & activity"
+          },
+          {
+            "level": 3,
+            "text": "Comments (0)"
+          },
+          {
+            "level": 3,
+            "text": "Activity (1)"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 12,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Avery OwnerAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Members",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace/members",
+      "role": "owner",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Orion Demo Organization directory"
+          },
+          {
+            "level": 2,
+            "text": "Organization members"
+          },
+          {
+            "level": 3,
+            "text": "Create team"
+          },
+          {
+            "level": 2,
+            "text": "Teams (1)"
+          },
+          {
+            "level": 3,
+            "text": "Platform Team members"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 5,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Avery OwnerAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Members",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace/teams",
+      "role": "owner",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Orion Demo Organization directory"
+          },
+          {
+            "level": 2,
+            "text": "Organization members"
+          },
+          {
+            "level": 3,
+            "text": "Create team"
+          },
+          {
+            "level": 2,
+            "text": "Teams (1)"
+          },
+          {
+            "level": 3,
+            "text": "Platform Team members"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 5,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Avery OwnerAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Members",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace/invitations",
+      "role": "owner",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Orion Demo Organization invitations"
+          },
+          {
+            "level": 2,
+            "text": "Send organization invitation"
+          },
+          {
+            "level": 2,
+            "text": "Issued invitations"
+          },
+          {
+            "level": 3,
+            "text": "Accept an organization invitation"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 4,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Avery OwnerAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Members",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace/reports",
+      "role": "owner",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Orion Demo Organization analytics"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 0,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 7,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "WorkSphere",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "summary",
+          "text": "Avery OwnerAccount",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "button",
+          "text": "Sign out",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Members",
+          "hasFocusIndicator": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "route": "/workspace (375px)",
+      "role": "owner",
+      "mode": "mock-backed",
+      "domAudit": {
+        "hasMain": true,
+        "h1Count": 1,
+        "headings": [
+          {
+            "level": 1,
+            "text": "Welcome, Avery Owner"
+          },
+          {
+            "level": 2,
+            "text": "Organization owner overview"
+          },
+          {
+            "level": 3,
+            "text": "Workspace modules"
+          },
+          {
+            "level": 3,
+            "text": "Owner settings"
+          }
+        ],
+        "skippedLevels": [],
+        "totalFormControls": 0,
+        "unlabeledControls": [],
+        "lowContrastCount": 0,
+        "lowContrastSamples": []
+      },
+      "keyboardTabCount": 8,
+      "visibleFocusMissing": 0,
+      "sampleTabStops": [
+        {
+          "tag": "a",
+          "text": "Overview",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Tasks",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Members",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Invitations",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Reports",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Manage projects",
+          "hasFocusIndicator": true
+        },
+        {
+          "tag": "a",
+          "text": "Manage tasks",
+          "hasFocusIndicator": true
+        }
+      ]
+    }
+  ]
+}

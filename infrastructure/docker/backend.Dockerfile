@@ -12,6 +12,6 @@ COPY --chown=worksphere:worksphere backend/package.json ./package.json
 COPY --chown=worksphere:worksphere backend/src ./src
 USER worksphere
 EXPOSE 4000 4100
-# Service-specific healthchecks live in compose.yml (`business` HTTP `/api/v1/health/live` vs `auth` private TCP probe).
+# Compose uses readiness endpoints to gate dependents; the image has no backend health probe because the auth child may not be enabled.
 # Start via launcher: `node src/launch-service.js business` or `node src/launch-service.js auth`
 CMD ["node", "src/launch-service.js", "business"]

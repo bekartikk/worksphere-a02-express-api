@@ -175,49 +175,70 @@ export function createAnalyticsServiceClient({
       if (queryString) targetUrl.search = queryString;
 
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), safeTimeout);
+      let timedOut = false;
+      let timer;
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+          reject(new AnalyticsGatewayError(504, "ANALYTICS_TIMEOUT", "Analytics service request timed out."));
+        }, safeTimeout);
+      });
 
-      let upstreamResponse;
+      const request = (async () => {
+        let upstreamResponse;
+        try {
+          upstreamResponse = await fetchImpl(targetUrl.toString(), {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            redirect: "error",
+            signal: controller.signal
+          });
+        } catch (error) {
+          if (timedOut || controller.signal.aborted || error?.name === "AbortError") {
+            throw new AnalyticsGatewayError(504, "ANALYTICS_TIMEOUT", "Analytics service request timed out.");
+          }
+          throw new AnalyticsGatewayError(502, "ANALYTICS_UPSTREAM_ERROR", "Analytics service is temporarily unavailable.");
+        }
+
+        if (upstreamResponse.status === 400 || upstreamResponse.status === 422) {
+          throw new AnalyticsGatewayError(400, "INVALID_REQUEST", "Analytics request parameters are invalid.");
+        }
+        if (upstreamResponse.status === 401 || upstreamResponse.status === 403) {
+          throw new AnalyticsGatewayError(502, "ANALYTICS_UPSTREAM_AUTH_ERROR", "Analytics service rejected internal authentication.");
+        }
+        if (upstreamResponse.status >= 500 || !upstreamResponse.ok) {
+          throw new AnalyticsGatewayError(503, "ANALYTICS_UNAVAILABLE", "Analytics service is temporarily unavailable.");
+        }
+
+        try {
+          return await upstreamResponse.json();
+        } catch (error) {
+          if (timedOut || controller.signal.aborted || error?.name === "AbortError") {
+            throw new AnalyticsGatewayError(504, "ANALYTICS_TIMEOUT", "Analytics service request timed out.");
+          }
+          throw new AnalyticsGatewayError(502, "ANALYTICS_MALFORMED_RESPONSE", "Analytics service returned an invalid response.");
+        }
+      })();
+
       try {
-        upstreamResponse = await fetchImpl(targetUrl.toString(), {
-          method: "GET",
-          headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${token}`
-          },
-          signal: controller.signal
-        });
+        const payload = await Promise.race([request, deadline]);
+        if (!payload || typeof payload !== "object" || Array.isArray(payload) || payload.organization_id !== canonicalOrg) {
+          throw new AnalyticsGatewayError(502, "ANALYTICS_MALFORMED_RESPONSE", "Analytics service returned an invalid tenant payload.");
+        }
+        return payload;
       } catch (error) {
-        if (error?.name === "AbortError") {
+        if (error instanceof AnalyticsGatewayError) throw error;
+        if (timedOut || controller.signal.aborted || error?.name === "AbortError") {
           throw new AnalyticsGatewayError(504, "ANALYTICS_TIMEOUT", "Analytics service request timed out.");
         }
         throw new AnalyticsGatewayError(502, "ANALYTICS_UPSTREAM_ERROR", "Analytics service is temporarily unavailable.");
       } finally {
         clearTimeout(timer);
       }
-
-      if (upstreamResponse.status === 400 || upstreamResponse.status === 422) {
-        throw new AnalyticsGatewayError(400, "INVALID_REQUEST", "Analytics request parameters are invalid.");
-      }
-      if (upstreamResponse.status === 401 || upstreamResponse.status === 403) {
-        throw new AnalyticsGatewayError(502, "ANALYTICS_UPSTREAM_AUTH_ERROR", "Analytics service rejected internal authentication.");
-      }
-      if (upstreamResponse.status >= 500 || !upstreamResponse.ok) {
-        throw new AnalyticsGatewayError(503, "ANALYTICS_UNAVAILABLE", "Analytics service is temporarily unavailable.");
-      }
-
-      let payload;
-      try {
-        payload = await upstreamResponse.json();
-      } catch {
-        throw new AnalyticsGatewayError(502, "ANALYTICS_MALFORMED_RESPONSE", "Analytics service returned an invalid response.");
-      }
-
-      if (!payload || typeof payload !== "object" || Array.isArray(payload) || payload.organization_id !== canonicalOrg) {
-        throw new AnalyticsGatewayError(502, "ANALYTICS_MALFORMED_RESPONSE", "Analytics service returned an invalid tenant payload.");
-      }
-
-      return payload;
     }
   };
 }

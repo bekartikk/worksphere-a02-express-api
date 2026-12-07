@@ -16,7 +16,14 @@ def build_runtime_app():
 def run() -> None:
     """Start Uvicorn bound strictly to the validated host and port."""
     config, app = build_runtime_app()
-    uvicorn.run(app, host=config.host, port=config.port, access_log=True)
+    uvicorn.run(
+        app,
+        host=config.host,
+        port=config.port,
+        access_log=True,
+        server_header=False,
+        timeout_graceful_shutdown=10,
+    )
 
 
 if __name__ == "__main__":

@@ -43,6 +43,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: workers/package-lock.json
+      - run: npm ci --no-audit --no-fund
       - run: npm run check
       - run: npm test
 
@@ -102,4 +105,6 @@ jobs:
       - run: npm ci --no-audit --no-fund
         working-directory: backend
       - run: node --test tests/security/cross-tenant-boundary.test.js tests/unit/a09-docker-config.test.js tests/unit/a10-git-collaboration.test.js tests/unit/a11-ci-workflows.test.js tests/unit/a13-api-docs.test.js tests/unit/a15-architecture-incident-docs.test.js
+      - run: node --test test/unit/a02-a06-contracts.test.js test/unit/analytics-integration.test.js test/unit/a07-realtime.test.js test/unit/a08-integrations.test.js
+        working-directory: backend
       - run: git diff --check
