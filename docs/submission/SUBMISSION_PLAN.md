@@ -1,114 +1,91 @@
 # WorkSphere Submission Plan
 
-## 1. Submission goals
+## 1. Submission goal
 
-Present WorkSphere as a deployed, multi-tenant SaaS project for project planning, task management, team collaboration, workflow tracking, and reporting. Demonstrate only workflows that have actually been observed or independently verified.
+Present WorkSphere as a deployed, organization-based SaaS application for project planning, task management, team collaboration, and delivery tracking. Demonstrate only workflows actually observed or independently verified.
 
-## 2. Recommended deliverables
+## 2. One-hour priority order
 
-| Deliverable | Format | Purpose | Status |
-|---|---|---|---|
-| Product demonstration | MP4, 1080p, 16:9 | Show the deployed product and core user journeys | To record |
-| Technical presentation | MP4, 1080p, 16:9 | Explain architecture, security, data model, and engineering decisions | To record |
-| Project report | PDF | Explain problem, objectives, scope, architecture, implementation, testing, limitations, and future work | To prepare/export |
-| README and setup guide | Markdown | Help reviewers understand and run the repository | Existing docs; review needed |
-| API documentation | OpenAPI/Markdown | Describe API contracts and usage | Existing artifacts; validate |
-| Test/evidence appendix | PDF or Markdown | Show test results and evidence level | To assemble |
-| Slide deck | PDF/PPTX | Concise review presentation | Optional unless required |
+| Priority | Action | Current evidence / constraint |
+|---|---|---|
+| P0 | Protect production and credentials | An invitation token appeared in a screenshot; revoke/expire it and never record or commit it |
+| P0 | Handle attachment failures honestly | Project and task upload attempts returned “Uploads are temporarily unavailable. Please try again later.” Downloads are unverified |
+| P1 | Preserve accurate evidence | 13 owner-reported workflow checks: 11 PASS, 2 FAIL; see EVIDENCE_REGISTER.md |
+| P1 | Capture demo evidence | Record the actual deployed app; narrate only visible, verified outcomes |
+| P1 | Finish assessment mapping | Map each of the 15 assessment areas to concrete artifacts, tests, or production observations |
+| P2 | Package report and presentation | Export required files and verify they open |
 
-Check the institution/employer submission instructions first. Their required format, duration, file size, naming convention, and rubric take precedence.
+## 3. Recommended deliverables
 
-## 3. Video strategy
+| Deliverable | Format | Status |
+|---|---|---|
+| Product demonstration | MP4, 1080p, 16:9 | Script exists; recording required |
+| Technical presentation | MP4, 1080p, 16:9 | Script exists; recording required |
+| Project report | PDF | Prepare/export |
+| README and setup guide | Markdown | Existing docs; final review required |
+| API documentation | OpenAPI/Markdown | Existing artifacts; validate |
+| Test/evidence appendix | PDF or Markdown | Evidence register prepared; attach logs/screenshots |
+| Slide deck | PDF/PPTX | Optional unless required |
 
-Produce two videos rather than one overloaded recording:
-
-1. **Product demo (6–8 minutes):** real browser walkthrough of the deployed app.
-2. **Technical walkthrough (3–4 minutes):** architecture, tenant isolation, API/database design, testing strategy, deployment, and known limitations.
-
-Record at 1920×1080, 16:9, 30 fps where possible. Use a clean browser profile, close unrelated tabs, hide bookmarks and notifications, and never show passwords, tokens, cookies, database URLs, secret values, or private user data. Use a dedicated demo account and sanitized test records. Do not expose another user's data.
+Institution/employer instructions take precedence for format, duration, file size, and naming.
 
 ## 4. Product demo sequence
 
-1. Brief introduction and product purpose.
-2. Login and workspace landing page.
-3. Organization context and owner membership.
-4. Projects: show the created project and its details.
-5. Tasks: show the created task, status, priority, and activity entry.
-6. Members: show the current member and role.
-7. Invitations: show the page and accurately explain the current manual token-sharing limitation; do not send an invitation unless a separate demo account is available and the flow is approved.
-8. Reports: disclose that analytics reporting is currently unavailable. Do not present this screen as a working feature.
-9. Close with implemented scope, limitations, and next steps.
+1. Introduction and product purpose.
+2. Login and workspace.
+3. Organization, members, and role change.
+4. Team creation and team-level role assignment.
+5. Project details, edit, and milestone.
+6. Task status, priority, assignee, comment, and basic activity history.
+7. Invitation creation/acceptance, explaining manual token sharing and disabled email delivery.
+8. Archive behavior; state that restore was not tested.
+9. Disclose attachment upload failure and unavailable analytics; do not repeatedly trigger failing production uploads.
+10. Close with verified scope and limitations.
 
-Avoid creating extra production data solely to make the video look populated. If a richer demonstration is needed, use a separate staging/demo environment.
+Use a dedicated demo account and sanitized browser profile. Hide notifications and unrelated tabs. Never show passwords, tokens, cookies, database URLs, environment variables, or private user data. Do not create extra production data solely for a fuller video.
 
 ## 5. Technical presentation sequence
 
 1. Problem and intended users.
-2. System architecture and service boundaries.
-3. Frontend, API, authentication, database, workers, and analytics responsibilities.
-4. Multi-tenancy, organization membership, RBAC, and tenant isolation.
-5. Data model and migration approach.
+2. Current architecture and service boundaries.
+3. Frontend, API, authentication, PostgreSQL, analytics, and worker responsibilities.
+4. Organization membership, RBAC, and tenant isolation.
+5. Data model and migrations.
 6. Testing layers: unit, mock-backed, isolated PostgreSQL, and manual production checks.
 7. Deployment topology and health/readiness checks.
-8. Known limitations, risks, and roadmap.
+8. Limitations, risks, and roadmap.
 
-Only state technologies and integrations that are present in the repository and current deployment. Confirm the current production architecture before recording.
+Confirm diagrams, service names, and deployment topology against the current repository and deployment. Do not imply a component is live merely because source or configuration exists.
 
-## 6. Documentation checklist
+## 6. Final quality gates
 
-- [ ] Project abstract and problem statement
-- [ ] Objectives and scope
-- [ ] User roles and primary workflows
-- [ ] Architecture diagram and component descriptions
-- [ ] Database ER diagram and migration summary
-- [ ] Authentication, authorization, and tenant-isolation explanation
-- [ ] API reference and example requests with placeholders only
-- [ ] Local setup guide with safe environment-variable examples
-- [ ] Testing strategy and actual test results
-- [ ] Deployment guide and health-check URLs
-- [ ] Security controls and limitations
-- [ ] Known issues and future enhancements
-- [ ] Screenshots with captions and dates
-- [ ] References and acknowledgements, if applicable
+- Every claim is classified as source-inspected, automated-test-verified, user-reported production-tested, or independently production-tested.
+- No secrets, tokens, personal information, private customer data, or sensitive logs appear in artifacts.
+- Do not bypass malware scanning, private storage, authorization, or safety controls to make a feature appear operational.
+- Review README, setup instructions, architecture/API docs, test commands, known limitations, and repository hygiene.
+- Export final files, verify they open, check names/sizes, and retain a backup.
 
-## 7. Final quality gates
+## 7. Current known limitations
 
-### Gate A — Evidence accuracy
-Every claim in the report and video must be classified as source-inspected, automated-test-verified, user-reported production-tested, or independently production-tested.
+- Project and task attachment upload attempts returned “Uploads are temporarily unavailable. Please try again later.” Downloads were not verified.
+- Analytics reporting was observed unavailable in production.
+- Organization settings and ownership transfer were observed unavailable.
+- Invitation email delivery is not enabled; acceptance relies on manually sharing a one-time token.
+- Project archive passed; restore/unarchive was not tested.
+- Basic task activity entries were visible; field-level change detail was not established.
+- Session, organization membership, team, and team role persisted through reported refresh/re-login checks; project/task persistence was not separately isolated after re-login.
 
-### Gate B — Security
-No secrets, tokens, personal information, private customer data, or sensitive logs in screenshots, recordings, repository files, or exported PDFs.
+## 8. Suggested folder layout
 
-### Gate C — Production readiness
-Resolve critical security defects and required broken workflows. Do not hide known unavailable features. Re-test after any fix.
+    docs/
+      submission/
+        README.md
+        SUBMISSION_PLAN.md
+        DEMO_VIDEO_SCRIPT.md
+        TECHNICAL_PRESENTATION_SCRIPT.md
+        EVIDENCE_REGISTER.md
+      architecture/
+      deployment/
+      assessment-01/
 
-### Gate D — Repository quality
-Review README, setup instructions, architecture/API docs, test commands, known limitations, and repository hygiene. Keep submission docs on a branch until reviewed.
-
-### Gate E — Submission packaging
-Export final PDF/video files, verify they open, check filenames and file sizes, and retain a backup copy.
-
-## 8. Current known limitations to disclose
-
-- Analytics reporting was observed to display an unavailable message in production.
-- Organization settings and ownership transfer were observed as unavailable.
-- Invitation UI is present, but the page indicates email delivery is not enabled and acceptance relies on manually sharing a one-time token.
-- Team creation, invitation acceptance, milestones, comments, attachments, project archive, and full persistence scenarios have not yet been completed in the production walkthrough.
-- These are evidence gaps or observed limitations; do not label every untested item as a confirmed defect.
-
-## 9. Suggested final folder layout
-
-```text
-docs/
-  submission/
-    README.md
-    SUBMISSION_PLAN.md
-    DEMO_VIDEO_SCRIPT.md
-    TECHNICAL_PRESENTATION_SCRIPT.md
-    EVIDENCE_REGISTER.md
-  architecture/
-  deployment/
-  assessment-01/
-```
-
-Use existing project documentation where possible instead of duplicating it.
+Prefer existing project documentation over duplication.
