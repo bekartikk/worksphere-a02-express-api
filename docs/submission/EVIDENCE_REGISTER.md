@@ -88,3 +88,16 @@ The assessment tracker also contains historical records for backend unit, analyt
 3. Keep source inspection, automated tests, owner-reported production tests, and independent production tests clearly separated.
 4. Do not count source-code presence or mocked tests as verified production functionality.
 5. Retain failures and limitations rather than hiding them.
+
+## Attachment failure: read-only Render log diagnosis
+
+Read-only Render application logs for service `worksphere-api` (service ID retained privately; not reproduced here) were queried for 2026-12-07 18:00–19:20 UTC. Two attachment-related events were present:
+
+- 2026-12-07 18:53:36 UTC — component `attachments`, event `shared_rate_limit.unavailable`, safe error code `RATE_LIMIT_UNAVAILABLE`.
+- 2026-12-07 18:55:37 UTC — same component, event, and safe error code.
+
+Repository inspection of `backend/src/attachments/rate-limit.js` shows the upload rate limiter deliberately fails closed with HTTP 503 and `RATE_LIMIT_UNAVAILABLE` if its database-backed shared rate-limit query fails, times out, returns an invalid result, the pool is unavailable, or the bounded pending-query capacity is exhausted. The logger intentionally omits the underlying database exception. Therefore, the logs narrow the failure to the shared rate-limit gate but do **not** prove which of those underlying conditions occurred.
+
+**Safe conclusion:** attachment uploads are being rejected before the upload flow can proceed because the shared rate-limit dependency is unavailable or returning an unusable result. Do not disable this gate, bypass the scanner, or switch to an in-memory permissive fallback in production.
+
+**Next diagnostic step:** inspect the deployment's sanitized database-side error/availability telemetry and verify that the expected `worksphere_rate_limit.consume_rate_limit` function exists and is executable by the business API role. This should be done with read-only checks first. Do not run migrations, alter grants, or change production configuration without explicit approval and a tested rollback plan.
